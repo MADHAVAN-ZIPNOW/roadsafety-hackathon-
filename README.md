@@ -124,19 +124,21 @@ A small form: click the map to pick a location, choose a type (pothole, broken s
 - **No crash count:** the rows are shown as "not ranked" in Fix Priority, below all ranked rows. This is not a finding that they are safer; the benefit-per-rupee formula needs a crash count that the source does not give. The ranking of the 28 simulated rows did not change.
 - **Black spot definition box:** these rows count as meeting it because the one-year fatalities (23 to 52) are at least 10, so the 3-year figure is at least that.
 
+**Map check (done once, 19 Dec 2026).** Each point was drawn on an Esri street map and compared with the named town and the highway labels. Three points were moved onto the highway: Vandalur (about 450 m east), Mallur (about 1.6 km south-east) and Vaigundam to Sangagiri (about 2 km north, onto the Sankari to Salem road). The map shows that road as NH 47 / NH 544, which supports the note below about the NH number. The Arasur, Ramanatham and Veppur points sit within about 40 m of the Grand Southern Trunk Road (the old NH 45, now NH 38 on OpenStreetMap). A search of OpenStreetMap also places the Veppur village about 7 km west of our Veppur point, so that point is the road near Veppur, not the village. The Kedilam point (Villupuram town) and the Sirkali point (town centre, about 1.5 km from the NH 45A bypass) were left as they are and stay "low confidence". This was a visual check and a distance check, not a survey.
+
 **Rows to check on a map** (all `coordinates_status` = "approximate, placed by hand"):
 
 | id | Source location text (as supplied) | Placed at (lat, lon) | Basis and confidence |
 |---|---|---|---|
-| TN2011-07 | Vandalur sign and new bridge, 4 km | 12.8925, 80.0810 | Vandalur on the GST Road. Medium |
+| TN2011-07 | Vandalur sign and new bridge, 4 km | 12.8925, 80.0855 | On the GST Road (NH 45) at Vandalur. Medium to high |
 | TN2011-14 | Vridhachalam to Ulundurpet bypass, 1.5 km | 11.6870, 79.2930 | Ulundurpet, end of the named stretch. Low to medium |
 | TN2011-15 | Arasur Jn bypass crossing, 6 km | 11.8300, 79.4261 | Arasur village on Wikipedia (Thiruvennainallur taluk); another listing puts an Arasur near Ulundurpet. Low |
 | TN2011-16 | Kedilam road bypass Jn, 10 km | 11.9390, 79.4930 | No coordinates found for Kedilam; Villupuram town. Low |
 | TN2011-19 | Ramanatham, 7 to 10 km | 11.4069, 79.0066 | Ramanatham village (Wikipedia). Medium |
 | TN2011-20 | Veppur, 8 to 10 km | 11.5504, 79.1418 | Veppur, Cuddalore district (one listing site). Low to medium |
 | TN2011-24 | Sirkali to Senthankudi, 32 to 36 km | 11.2390, 79.7360 | Sirkali town centre; Senthankudi not found. Low |
-| TN2011-22 | Salem to Mallur, 10 km, Mallur Jn, Santhiyur Jn | 11.5549, 78.1345 | Mallur railway station; Santhiyur not found. Medium for Mallur, low for the stretch |
-| TN2011-23 | Vaigundam to Sangagiri, Konganapuram pirivu road | 11.4900, 77.9100 | No coordinates found for Vaigundam or Konganapuram; placed by eye about 4 km north-east of Sankari. Low |
+| TN2011-22 | Salem to Mallur, 10 km, Mallur Jn, Santhiyur Jn | 11.5450, 78.1482 | On the NH 7 road at Mallur; Santhiyur not found. Medium for Mallur, low for the stretch |
+| TN2011-23 | Vaigundam to Sangagiri, Konganapuram pirivu road | 11.5100, 77.9100 | No coordinates found for Vaigundam or Konganapuram; placed on the Sankari to Salem road (NH 47 in 2011) about 5 km north-east of Sankari. Low |
 | TN2011-25 | 11 km stretch (Salem City) | 11.6643, 78.1460 | Centre of Salem city; the source names no place. Low |
 
 The Data tab's Geocode helper and OpenStreetMap are the way to correct a point: edit `lat` and `lon` in `data/blackspots.csv` (then run `node scripts/build-embedded.js`) or use the Data tab.
