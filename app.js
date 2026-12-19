@@ -123,7 +123,9 @@ const PEER_PASSES = [{ within: 3, total: 4 }, { within: 3, total: 4 }, { within:
 const BASE_DEATHS = { 'Tamil Nadu': 18503, 'ALL': 184769 };            // 2025 deaths, as given in the brief
 
 /** blackspots.csv columns, in order. */
-const COLS = ['id', 'name', 'state', 'district', 'road_ref', 'lat', 'lon', 'speed_limit', 'crashes_3yr', 'deaths_3yr', 'road_type', 'suggested_fix', 'fix_cost_inr', 'source', 'source_name', 'source_url', 'year_range', 'geocode_note', 'risk_road_type', 'posted_limit'];
+const COLS = ['id', 'name', 'state', 'district', 'road_ref', 'lat', 'lon', 'speed_limit', 'crashes_3yr', 'deaths_3yr', 'road_type', 'suggested_fix', 'fix_cost_inr', 'source', 'source_name', 'source_url', 'year_range', 'geocode_note', 'risk_road_type', 'posted_limit', 'data_source', 'source_year', 'coordinates_status', 'fatalities_official', 'source_note'];
+/** data_source "MoRTH official" marks rows copied from an official MoRTH file; everything else is "simulated". */
+const OFFICIAL = 'MoRTH official';
 /** Risk-based speed check (SIMULATED values; the recommendation is a PROPOSAL). `road_type` stays the descriptive type
  *  (National Highway ...); the four-way risk class lives in `risk_road_type`. Both new columns are optional in a CSV. */
 const RISK_TYPES = ['pedestrian_conflict', 'junction', 'head_on_risk', 'divided_highway'];
@@ -133,7 +135,7 @@ const RISK_LABEL = { pedestrian_conflict: 'Pedestrian conflict', junction: 'Junc
 function classifyRisk(name, road) {
   const n = String(name || '').toLowerCase(), r = String(road || '').toLowerCase();
   if (/college|school|hospital|market/.test(n)) return 'pedestrian_conflict';
-  if (/junction|signal|circle|cross|merge|entry|exit|approach|toll/.test(n)) return 'junction';
+  if (/junction|\bjn\b|signal|circle|cross|merge|entry|exit|approach|toll/.test(n)) return 'junction';
   if (r.includes('expressway') || n.includes('expressway')) return 'divided_highway';
   return 'head_on_risk';
 }
@@ -166,7 +168,8 @@ const rowsToCSV = rows => [COLS.join(',')].concat(rows.map(r => COLS.map(c => cs
 const isVerified = s => s.src === 'public' && !!s.srcName && !!s.srcUrl && !!s.yearRange;
 function spotToRow(s) {
   return { id: s.id, name: s.name, state: s.state, district: s.district, road_ref: s.roadRef, lat: s.lat, lon: s.lon, speed_limit: s.limit, crashes_3yr: s.crashes, deaths_3yr: s.deaths,
-    road_type: s.road, suggested_fix: s.fix, fix_cost_inr: s.cost, source: s.src, source_name: s.srcName, source_url: s.srcUrl, year_range: s.yearRange, geocode_note: s.geoNote, risk_road_type: s.riskType, posted_limit: s.posted };
+    road_type: s.road, suggested_fix: s.fix, fix_cost_inr: s.cost, source: s.src, source_name: s.srcName, source_url: s.srcUrl, year_range: s.yearRange, geocode_note: s.geoNote, risk_road_type: s.riskType, posted_limit: s.posted,
+    data_source: s.dataSource, source_year: s.sourceYear, coordinates_status: s.coordsStatus, fatalities_official: s.fatalities, source_note: s.srcNote };
 }
 
 /**
@@ -186,6 +189,8 @@ function validateRows(rows, first = 2) {
     const id = g(r, 'id'), lat = num(g(r, 'lat')), lon = num(g(r, 'lon')), lim = num(g(r, 'speed_limit'));
     const cr = num(g(r, 'crashes_3yr')), de = num(g(r, 'deaths_3yr')), cost = num(g(r, 'fix_cost_inr'));
     const src = g(r, 'source').toLowerCase(), url = g(r, 'source_url');
+    const claimsOfficial = g(r, 'data_source').toLowerCase() === OFFICIAL.toLowerCase(), fat = num(g(r, 'fatalities_official'));
+    if (g(r, 'fatalities_official') !== '' && (isNaN(fat) || fat < 0)) bad(`fatalities_official "${g(r, 'fatalities_official')}" must be a number, 0 or more (or leave it blank).`);
     if (!id) bad('id is blank. Give every spot a short unique id.');
     else if (seen.has(id)) bad(`id "${id}" is already used in row ${seen.get(id) + first}. Each id must be unique.`);
     else seen.set(id, i);
@@ -198,8 +203,10 @@ function validateRows(rows, first = 2) {
     else if (isNaN(lon)) bad(`lon "${g(r, 'lon')}" is not a number.`);
     else if (lon < LON_RANGE[0] || lon > LON_RANGE[1]) bad(`lon ${lon} is outside India (it must be between ${LON_RANGE[0]} and ${LON_RANGE[1]}). Latitude and longitude may be swapped.`);
     if (isNaN(lim) || lim <= 0) bad(`speed_limit "${g(r, 'speed_limit')}" must be a number above 0.`);
-    if (isNaN(cr) || cr < 0) bad(`crashes_3yr "${g(r, 'crashes_3yr')}" must be a number, 0 or more.`);
-    if (isNaN(de) || de < 0) bad(`deaths_3yr "${g(r, 'deaths_3yr')}" must be a number, 0 or more.`);
+    // MoRTH official rows may leave both blank: the 2011 file gives fatalities only (one year), no crash count and no 3-year deaths
+    const crUnknown = claimsOfficial && g(r, 'crashes_3yr') === '', deUnknown = claimsOfficial && g(r, 'deaths_3yr') === '' && !isNaN(fat);
+    if (!crUnknown && (isNaN(cr) || cr < 0)) bad(`crashes_3yr "${g(r, 'crashes_3yr')}" must be a number, 0 or more.`);
+    if (!deUnknown && (isNaN(de) || de < 0)) bad(`deaths_3yr "${g(r, 'deaths_3yr')}" must be a number, 0 or more.`);
     if (isNaN(cost) || cost <= 0) bad(`fix_cost_inr "${g(r, 'fix_cost_inr')}" must be a number above 0.`);
     if (!g(r, 'road_type')) bad('road_type is blank (for example National Highway).');
     if (!g(r, 'suggested_fix')) bad('suggested_fix is blank.');
@@ -211,10 +218,13 @@ function validateRows(rows, first = 2) {
     if (isNaN(posted)) posted = defaultPosted(rt);
     if (src !== 'public' && src !== 'simulated') bad(`source must be "public" or "simulated" (found "${g(r, 'source')}").`);
     if (url && !/^https?:\/\//i.test(url)) bad('source_url must start with http:// or https://.');
-    const spot = { id, name: g(r, 'name'), state: g(r, 'state'), district: g(r, 'district'), roadRef: g(r, 'road_ref'), lat, lon, limit: lim, crashes: cr, deaths: de,
+    const spot = { id, name: g(r, 'name'), state: g(r, 'state'), district: g(r, 'district'), roadRef: g(r, 'road_ref'), lat, lon, limit: lim, crashes: crUnknown ? 0 : cr, deaths: deUnknown ? fat : de, crashesUnknown: crUnknown, deathsOneYear: deUnknown,
       road: g(r, 'road_type') || '-', fix: g(r, 'suggested_fix') || '-', cost, src: src === 'public' ? 'public' : 'simulated', srcName: g(r, 'source_name'),
-      srcUrl: /^https?:\/\//i.test(url) ? url : '', yearRange: g(r, 'year_range'), geoNote: g(r, 'geocode_note'), riskType: rt, posted };
+      srcUrl: /^https?:\/\//i.test(url) ? url : '', yearRange: g(r, 'year_range'), geoNote: g(r, 'geocode_note'), riskType: rt, posted,
+      dataSource: g(r, 'data_source') || 'simulated', sourceYear: g(r, 'source_year') || g(r, 'year_range'), coordsStatus: g(r, 'coordinates_status') || 'simulated', fatalities: isNaN(fat) ? '' : fat, srcNote: g(r, 'source_note') };
     spot.verified = isVerified(spot);
+    spot.official = spot.verified && claimsOfficial;                 // the "Official MoRTH" badge needs the source fields too
+    if (claimsOfficial && !spot.verified) warnings.push(`${tag(i, r)}: data_source says "${OFFICIAL}" but source = public with source_name, source_url and year_range is not complete, so it is not shown as official.`);
     if (src === 'public' && !spot.verified) warnings.push(`${tag(i, r)}: marked public but source_name, source_url or year_range is empty, so it shows "Needs source".`);
     spots.push(spot);
   });
@@ -359,6 +369,7 @@ const meetsDef = s => s.crashes >= 5 || s.deaths >= 10;
 
 /** Data-source badge on every popup and table row. */
 function dataBadge(s) {
+  if (s.official) return `<span class="dbadge pub" title="Copied from an official MoRTH file. Coordinates are approximate and road type and limits are simulated.">Official MoRTH, ${esc(s.sourceYear)}</span>`;
   if (s.src === 'public') return s.verified ? '<span class="dbadge pub">Verified public</span>' : '<span class="dbadge need" title="Marked public, but source_name, source_url or year_range is empty">Needs source</span>';
   return '<span class="dbadge sim">Simulated</span>';
 }
@@ -374,7 +385,8 @@ const basisText = spots => {
 };
 function updateDataBadges() {
   const ver = SPOTS.filter(s => s.verified).length, need = SPOTS.filter(s => s.src === 'public' && !s.verified).length;
-  $('#pubBadge').textContent = `Public: ${ver} of ${SPOTS.length} spots`;
+  const off = SPOTS.filter(s => s.official).length, otherPub = ver - off;
+  $('#pubBadge').textContent = `Official: ${off} of ${SPOTS.length} spots` + (otherPub ? ` · other public: ${otherPub}` : '');
   $('#pubBadge').classList.toggle('has', ver > 0);
   $('#dataNote').textContent = `Black spot data: ${ver} verified public, ${need} need source, ${SPOTS.length - ver - need} simulated` + (usingCustom ? ' (your CSV)' : '');
   $('#resetDataBtn').hidden = !usingCustom;
@@ -401,8 +413,8 @@ function spotIcon(level, hl) {
 function spotPopup(s) {
   const r = spotRisk(s), lv = riskLevel(r);
   const where = [s.district, s.roadRef].filter(Boolean).join(' · ');
-  return `<b>${esc(s.name)}</b> ${dataBadge(s)}<br>${esc(s.state)}${where ? ' · ' + esc(where) : ''} · ${esc(s.road)}<br>Limit ${s.limit} km/h<br>Crashes (3 yr) ${s.crashes} · Deaths (3 yr) ${s.deaths} · Over-speed events ${spotEvents(s.id)}<br>` +
-    `Risk <b style="color:${RISK_COL[lv]}">${r} (${lv})</b>${meetsDef(s) ? ' · meets black spot definition' : ''}<br>Suggested fix: ${esc(fixOf(s))}${sourceLine(s)}`;
+  return `<b>${esc(s.name)}</b> ${dataBadge(s)}<br>${esc(s.state)}${where ? ' · ' + esc(where) : ''} · ${esc(s.road)}<br>Limit ${s.limit} km/h${s.official ? ' (simulated)' : ''}<br>${s.official ? `Fatalities ${esc(s.sourceYear)}: ${esc(s.fatalities)} (official, one year) · crash count not given · Over-speed events ${spotEvents(s.id)}<br>` : `Crashes (3 yr) ${s.crashes} · Deaths (3 yr) ${s.deaths} · Over-speed events ${spotEvents(s.id)}<br>`}` +
+    `Risk <b style="color:${RISK_COL[lv]}">${r} (${lv})</b>${meetsDef(s) ? ' · meets black spot definition' : ''}${s.crashesUnknown ? ' (minimum: crash count not given)' : ''}<br>Suggested fix: ${esc(fixOf(s))}${s.official ? ' (simulated)' : ''}${sourceLine(s)}${s.official ? `<br><small>Location: ${esc(s.coordsStatus)}. Road type, limits and fix are simulated.</small>` : ''}`;
 }
 function buildMarkers(m) {
   Object.values(m.markers).forEach(mk => m.map.removeLayer(mk));
@@ -697,6 +709,8 @@ function secGo() {
 /* Demo mode: a scripted 60 s ride for screen recording. Resets the log and score first.
  * Uses the first four black spots found along route 1, so it keeps working if you load your own CSV. */
 let demoTimers = [];
+/** Demo and Test tab use the simulated spots on a route, so adding official rows never changes the scripted result. */
+const scriptMarks = R => { const m = R.marks.filter(k => { const sp = spotById(k.id); return sp && !sp.official; }); return m.length ? m : R.marks; };
 function startDemo() {
   if (!ROUTES[0].marks.length) { toast('Demo needs at least one black spot near the first route.', 'warn'); return; }
   resetSim();
@@ -707,7 +721,7 @@ function startDemo() {
   const R = curRoute();
   const plan = [['en', 20], ['ta', 16], ['hi', 18], ['en', -10]];   // [language, speed relative to the spot's limit]
   const go = (i, [lang, delta]) => () => {
-    const mk = R.marks[i % R.marks.length], sp = spotById(mk.id);
+    const dm = scriptMarks(R), mk = dm[i % dm.length], sp = spotById(mk.id);
     setLang(lang); sim.dist = Math.max(0, mk.along - 800); sim.zone = null; setSpeed(Math.max(10, sp.limit + delta)); setRunning(true);
   };
   const steps = plan.map((p, i) => [i * 12, go(i, p)]);
@@ -847,11 +861,11 @@ function renderProvenance() {
   const groups = new Map(); let need = 0, sim0 = 0;
   SPOTS.forEach(s => {
     if (s.src === 'public') {
-      if (s.verified) { const k = [s.srcName, s.srcUrl, s.yearRange].join('|'), g = groups.get(k) || { n: s.srcName, u: s.srcUrl, y: s.yearRange, c: 0 }; g.c++; groups.set(k, g); } else need++;
+      if (s.verified) { const k = [s.srcName, s.srcUrl, s.yearRange].join('|'), g = groups.get(k) || { n: s.srcName, u: s.srcUrl, y: s.yearRange, c: 0, off: !!s.official }; g.c++; groups.set(k, g); } else need++;
     } else sim0++;
   });
   let h = '';
-  groups.forEach(g => { h += `<li><span class="dbadge pub">Verified public</span> <b>${esc(g.n)}</b>, ${esc(g.y)}, ${g.c} spot${g.c === 1 ? '' : 's'}<br><a href="${esc(g.u)}" target="_blank" rel="noopener">${esc(g.u)}</a></li>`; });
+  groups.forEach(g => { h += `<li><span class="dbadge pub">${g.off ? 'Official MoRTH, ' + esc(g.y) : 'Verified public'}</span> <b>${esc(g.n)}</b>, ${esc(g.y)}, ${g.c} spot${g.c === 1 ? '' : 's'}${g.off ? ' (coordinates approximate, road type and limits simulated)' : ''}<br><a href="${esc(g.u)}" target="_blank" rel="noopener">${esc(g.u)}</a></li>`; });
   if (!groups.size) h += '<li><span class="dbadge sim">None yet</span> No verified public black-spot source is loaded. Add rows on the Data tab with source name, URL and year range.</li>';
   if (need) h += `<li><span class="dbadge need">Needs source</span> ${need} row${need === 1 ? '' : 's'} marked public without source name, URL or year range.</li>`;
   h += `<li><span class="dbadge sim">Simulated</span> ${sim0} spot${sim0 === 1 ? '' : 's'} with placeholder numbers and no source. Locations are approximate.</li>`;
@@ -920,13 +934,13 @@ function renderFix(keepFocusSel) {
   const max = Math.max(...rows.map(r => r.risk), 200), opts = fixOptions();
   $('#fixBody').innerHTML = rows.map(r => {
     const lv = riskLevel(r.risk), edited = !!S.fixEdit[r.s.id];
-    return `<tr><td class="rank">#${r.rank}</td><td><b>${esc(r.name)}</b><br><small class="muted">${esc(r.s.id)}${r.s.district ? ' · ' + esc(r.s.district) : ''}</small> ${dataBadge(r.s)}</td><td>${esc(r.state)}</td><td>${esc(r.road_type)}</td>` +
-      `<td class="num">${r.eff}</td><td class="num">${r.deaths}</td><td class="num">${r.speed_limit}</td>` +
+    return `<tr><td class="rank">${r.s.crashesUnknown ? '-' : '#' + r.rank}</td><td><b>${esc(r.name)}</b><br><small class="muted">${esc(r.s.id)}${r.s.district ? ' · ' + esc(r.s.district) : ''}</small> ${dataBadge(r.s)}</td><td>${esc(r.state)}</td><td>${esc(r.road_type)}</td>` +
+      `<td class="num">${r.s.crashesUnknown ? '<span class="muted" title="The official source gives no crash count">n/a</span>' : r.eff}</td><td class="num">${r.s.deathsOneYear ? `${r.deaths}<small class="muted" title="Official fatalities for ${esc(r.s.sourceYear)} (one year), not a 3-year count"> (${esc(r.s.sourceYear)})</small>` : r.deaths}</td><td class="num">${r.speed_limit}</td>` +
       `<td class="num safe-cell" title="${esc(r.why)}"><b>${r.safe}</b> km/h <span class="tag-ill">illustrative</span><br><small class="muted">${esc(r.cls)}</small></td>` +
       `<td><select class="fix-sel" data-id="${esc(r.s.id)}" aria-label="Suggested fix for ${esc(r.name)}">${opts.map(o => `<option${o === r.fix ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>${edited ? '<br><small class="edited">changed: check the cost</small>' : ''}</td>` +
       `<td class="num"><input class="cost-in" type="number" min="1" step="1000" value="${r.cost}" data-id="${esc(r.s.id)}" aria-label="Fix cost in rupees for ${esc(r.name)}"></td>` +
       `<td class="num"><input class="red-in" type="number" min="0" max="100" step="1" value="${r.red}" data-id="${esc(r.s.id)}" aria-label="Expected reduction percent for ${esc(r.name)}"></td>` +
-      `<td class="num"><b>${r.bpr.toFixed(2)}</b></td><td><span class="riskbar" title="Risk ${r.risk}"><i style="width:${clamp(r.risk / max * 100, 4, 100)}%;background:${RISK_COL[lv]}"></i></span> <small>${r.risk}</small></td>` +
+      `<td class="num">${r.s.crashesUnknown ? '<span class="muted" title="Not ranked: the source gives no crash count, so benefit per rupee cannot be worked out">not ranked</span>' : `<b>${r.bpr.toFixed(2)}</b>`}</td><td><span class="riskbar" title="Risk ${r.risk}"><i style="width:${clamp(r.risk / max * 100, 4, 100)}%;background:${RISK_COL[lv]}"></i></span> <small>${r.risk}</small></td>` +
       `<td>${r.tooHigh ? '<span class="flag-high">Limit too high</span>' : '<span class="flag-ok">OK</span>'}</td></tr>`;
   }).join('') || '<tr><td colspan="14" class="muted">No black spots match the filters.</td></tr>';
   $('#fixBasis').textContent = basisText(visibleSpots());

@@ -34,8 +34,9 @@ rider over-speeds near a black spot -> warning in English, Tamil or Hindi (text 
 
 ## What is real and what is simulated
 
-- **Real:** nothing in the built-in black-spot file. All 28 rows are `simulated`. The India and Tamil Nadu 2025 statistics are as supplied in the brief (not independently checked). Rows you import with a complete source are shown as real.
-- **Simulated:** all built-in black-spot numbers (crashes_3yr, deaths_3yr, fix costs; locations are approximate positions on well-known highway stretches), the riders, the routes, the 5 other riders and their passes, the ride log.
+- **Official (partly):** 10 Tamil Nadu rows copied from one official MoRTH file (see "Data sources"). From the source we only have the place text, NH number (2011 numbering), district, fatalities for 2011 and the year. Their coordinates are approximate and placed by hand. Their road type, risk_road_type, posted limit, speed limit, suggested fix and fix cost are **simulated**, and the source gives no crash count. The app does not claim its data is real overall.
+- **Statistics from the brief:** the India and Tamil Nadu 2025 figures are as supplied (not independently checked).
+- **Simulated:** the other 28 black-spot rows (crashes_3yr, deaths_3yr, fix costs; locations are approximate positions on well-known highway stretches), the riders, the routes, the 5 other riders and their passes, the ride log.
 - **Mock-up:** the whole Enforcement tab. The plate TN 09 XX 0000 is fictional.
 - **Estimates:** the impact numbers, which depend on assumptions you can edit.
 
@@ -45,9 +46,11 @@ Not part of this prototype: connecting to Vahan, e-challan systems or manufactur
 
 `data/blackspots.csv` columns, in order:
 
-`id, name, state, district, road_ref, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source, source_name, source_url, year_range, geocode_note, risk_road_type, posted_limit`
+`id, name, state, district, road_ref, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source, source_name, source_url, year_range, geocode_note, risk_road_type, posted_limit, data_source, source_year, coordinates_status, fatalities_official, source_note`
 
 Required: id, name, state, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source. `source` is `public` or `simulated`. Older files with `crashes` and `deaths` columns are still accepted. The `road_ref` column is the NH/SH number. `risk_road_type` and `posted_limit` are optional (see "Risk-based speed check"); if they are blank, the app works them out.
+
+The last five columns are the provenance columns: `data_source` is `MoRTH official` or `simulated`; `source_year` is the data year; `coordinates_status` is `approximate, placed by hand` or `simulated`; `fatalities_official` is the fatalities figure for that year as given by the source; `source_note` says what is official and what is simulated in the row. (`source_url` is the existing column.) A row only gets the "Official MoRTH, <year>" badge when `data_source` is `MoRTH official` **and** source = public with source_name, source_url and year_range filled. Only rows with that data_source may leave `crashes_3yr` and `deaths_3yr` blank (the 2011 file gives one-year fatalities, no crash count): the app then uses the one-year fatalities as a minimum for deaths, treats crashes as "not given", and shows the row as **not ranked** in Fix Priority.
 
 Checks (in plain language, row by row): lat 6-37, lon 68-98, required fields present, unique ids, numbers valid, `source` valid, URL starts with http(s), and **no two spots within 200 m**.
 
@@ -68,7 +71,7 @@ A panel under the fix-priority table compares each spot's posted limit with a re
 - **New CSV columns (both simulated):**
   - `risk_road_type`: `pedestrian_conflict`, `junction`, `head_on_risk` or `divided_highway`. The existing `road_type` column (National Highway, Urban Arterial ...) keeps its meaning, so the new class has its own column.
   - `posted_limit` (km/h): 100 for `divided_highway`, 70 for the others.
-- **How the type was assigned** (simple rules on the spot name and `road_type`): college, school, hospital or market = pedestrian_conflict; junction, signal, circle, cross, merge, entry, exit, approach or toll = junction; expressway = divided_highway; anything else = head_on_risk. The result for the 28 built-in rows: 20 junction, 1 pedestrian_conflict, 5 head_on_risk, 2 divided_highway.
+- **How the type was assigned** (simple rules on the spot name and `road_type`): college, school, hospital or market = pedestrian_conflict; junction, jn, signal, circle, cross, merge, entry, exit, approach or toll = junction; expressway = divided_highway; anything else = head_on_risk. The result for the 28 built-in rows: 20 junction, 1 pedestrian_conflict, 5 head_on_risk, 2 divided_highway.
 - **Recommended safe speeds (proposal):** pedestrian_conflict 30, junction 50, head_on_risk 70, divided_highway 100 km/h. Source: WHO Speed Management manual, Safe System speeds.
 - **Posted limit note:** the values are described as the legal ceiling from MoRTH notification S.O. 1522(E), 6 April 2018. They are simulated, not real signs. We have not checked that notification, and the app does not claim the values are real.
 - **Flag:** "Limit too high" appears when `posted_limit` is above the recommended speed. It shows in the panel and as a column in the fix-priority table. It does **not** change the ranking formula.
@@ -108,9 +111,37 @@ A small form: click the map to pick a location, choose a type (pothole, broken s
 
 | Source | URL | Year range | Rows | How geocoded |
 |---|---|---|---|---|
-| *(no public source loaded yet)* | | | 0 | |
+| MoRTH, "25 Black Spots in Tamil Nadu (January to December 2011)" | https://morth.gov.in/sites/default/files/Tamil_Nadu.pdf | 2011 | 10 (source rows 7, 14, 15, 16, 19, 20, 22, 23, 24, 25) | placed by hand at the approximate position of the named place (list below) |
+| MoRTH office memorandum 18 Jan 2016, "Additional Road Accident Black Spots identified based on 2014 fatalities on National Highways", Appendix-I (Tamilnadu) | https://morth.gov.in/backend/documents/uploaded/20-Additional_Road_Accident_Black_Spots_identified_based_on_2014_fatalities_on_National_Highways_OM_dated_18_1_2016.pdf | 2014 | **0, not used yet** | n/a |
 
-All 28 built-in rows are simulated. When you add public rows, list each source here: name, URL, year range, number of rows, and how the rows were geocoded. Geocoding method for this project: manual lookup on OpenStreetMap through the Data tab link, copying lat/lon by hand, with the note recorded in `geocode_note`. No geocoding service is called by the app. The Dashboard card **Data provenance** lists the sources found in the loaded data.
+**How the 10 rows were taken.** Claude could not open the first file (the link returned the MoRTH website page, not the PDF). The project owner read the file and supplied the 10 rows (district, location text, NH number, fatalities 2011). They were copied as supplied: Claude did **not** compare them against the PDF, so the figures are not independently checked. Row 25 has no place name in the source, only "11 km stretch", so its name is "Salem City, 11 km stretch" (the exact source text is kept in `source_note`). The second file opens as a PDF, but its Tamil Nadu table has not been read yet, so no rows come from it.
+
+**Limits of these rows.**
+- **Old data:** 2011, fatalities for one year. Nothing newer is implied.
+- **NH numbers** are as in the 2011 source (NH 45, 45A, 7) and are not converted to today's numbers. Salem rows 22, 23 and 25 are listed as NH 7; Vaikundam to Sankari lies on the Salem to Erode road, which was NH 47 in 2011, so please check that number against the PDF.
+- **Approximate coordinates:** the source has no latitude or longitude. Each point is placed by hand and may be several kilometres off. Please check them on a map.
+- **Simulated fields:** road_type, risk_road_type, posted_limit, speed_limit, suggested_fix and fix_cost_inr are simulated placeholders for these rows. The source also names reasons and fixes for some rows; they are not added.
+- **No crash count:** the rows are shown as "not ranked" in Fix Priority, below all ranked rows. This is not a finding that they are safer; the benefit-per-rupee formula needs a crash count that the source does not give. The ranking of the 28 simulated rows did not change.
+- **Black spot definition box:** these rows count as meeting it because the one-year fatalities (23 to 52) are at least 10, so the 3-year figure is at least that.
+
+**Rows to check on a map** (all `coordinates_status` = "approximate, placed by hand"):
+
+| id | Source location text (as supplied) | Placed at (lat, lon) | Basis and confidence |
+|---|---|---|---|
+| TN2011-07 | Vandalur sign and new bridge, 4 km | 12.8925, 80.0810 | Vandalur on the GST Road. Medium |
+| TN2011-14 | Vridhachalam to Ulundurpet bypass, 1.5 km | 11.6870, 79.2930 | Ulundurpet, end of the named stretch. Low to medium |
+| TN2011-15 | Arasur Jn bypass crossing, 6 km | 11.8300, 79.4261 | Arasur village on Wikipedia (Thiruvennainallur taluk); another listing puts an Arasur near Ulundurpet. Low |
+| TN2011-16 | Kedilam road bypass Jn, 10 km | 11.9390, 79.4930 | No coordinates found for Kedilam; Villupuram town. Low |
+| TN2011-19 | Ramanatham, 7 to 10 km | 11.4069, 79.0066 | Ramanatham village (Wikipedia). Medium |
+| TN2011-20 | Veppur, 8 to 10 km | 11.5504, 79.1418 | Veppur, Cuddalore district (one listing site). Low to medium |
+| TN2011-24 | Sirkali to Senthankudi, 32 to 36 km | 11.2390, 79.7360 | Sirkali town centre; Senthankudi not found. Low |
+| TN2011-22 | Salem to Mallur, 10 km, Mallur Jn, Santhiyur Jn | 11.5549, 78.1345 | Mallur railway station; Santhiyur not found. Medium for Mallur, low for the stretch |
+| TN2011-23 | Vaigundam to Sangagiri, Konganapuram pirivu road | 11.4900, 77.9100 | No coordinates found for Vaigundam or Konganapuram; placed by eye about 4 km north-east of Sankari. Low |
+| TN2011-25 | 11 km stretch (Salem City) | 11.6643, 78.1460 | Centre of Salem city; the source names no place. Low |
+
+The Data tab's Geocode helper and OpenStreetMap are the way to correct a point: edit `lat` and `lon` in `data/blackspots.csv` (then run `node scripts/build-embedded.js`) or use the Data tab.
+
+Geocoding method for this project: manual placement, with the note recorded in `geocode_note`. No geocoding service is called by the app. The Dashboard card **Data provenance** lists the sources found in the loaded data. The header badge reads "Official: N of M spots".
 
 ## How to run the test
 

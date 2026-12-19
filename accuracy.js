@@ -38,7 +38,7 @@ function runAccuracyTest() {
   const rides = TEST_RIDES.map((r, i) => {
     const R = ROUTES[r.route % ROUTES.length];
     if (!R.marks.length) return { n: i + 1, route: R.name, spot: '-', limit: '-', desc: 'No black spot on this route in the loaded data', expected: null, actual: null, result: 'Skipped', kind: r.kind };
-    const mk = R.marks[r.mark % R.marks.length], sp = spotById(mk.id), ride = r.make(sp.limit);
+    const sm = scriptMarks(R), mk = sm[r.mark % sm.length], sp = spotById(mk.id), ride = r.make(sp.limit);
     // expected: ground truth, checked every metre inside the 500 m zone
     let expected = false;
     for (let d = -500; d <= 500; d++) { if (ride.speedAt(d) > sp.limit) { expected = true; break; } }
