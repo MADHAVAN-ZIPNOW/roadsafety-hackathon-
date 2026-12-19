@@ -32,13 +32,7 @@
     <div class="brand"><span class="brand-dot"></span>SpeedSafe <b>India</b></div>
     <div class="nav-controls">
       <label class="sel-wrap"><span class="sr-only">State</span>
-        <select id="stateSel" aria-label="State">
-          <option value="Tamil Nadu">Tamil Nadu</option>
-          <option value="Karnataka">Karnataka</option>
-          <option value="Maharashtra">Maharashtra</option>
-          <option value="Uttar Pradesh">Uttar Pradesh</option>
-          <option value="ALL" data-i18n="all_india">All India</option>
-        </select>
+        <select id="stateSel" aria-label="State"></select>
       </label>
       <div class="lang" role="group" aria-label="Language">
         <button data-lang="en" class="active">EN</button>
@@ -46,6 +40,7 @@
         <button data-lang="hi">हिन्दी</button>
       </div>
       <button id="muteBtn" class="icon-btn" aria-label="Mute voice and beep" title="Mute / unmute">&#128266;</button>
+      <span class="badge-data" id="pubBadge" title="Spots whose source is public and have source name, source URL and year range filled in">Public: 0 of 0 spots</span>
       <span class="badge-sim" data-i18n="sim_label">Simulated data</span>
     </div>
   </div>
@@ -56,6 +51,9 @@
     <button class="tab-btn" data-tab="enforce" data-i18n="nav_enf">Enforcement</button>
     <button class="tab-btn" data-tab="roadmap" data-i18n="nav_road">Roadmap</button>
     <button class="tab-btn" data-tab="impact" data-i18n="nav_impact">Impact &amp; Evidence</button>
+    <button class="tab-btn" data-tab="test" data-i18n="nav_test">Test</button>
+    <button class="tab-btn" data-tab="data" data-i18n="nav_data">Data</button>
+    <button class="tab-btn" data-tab="about" data-i18n="nav_about">About</button>
   </nav>
 </header>
 
@@ -74,12 +72,37 @@
 
 <!-- 1. DASHBOARD -->
 <section id="tab-dashboard" class="tab active">
+  <div class="tab-status"><span class="st st-sim" title="Rider, route and score data are illustrative">Simulated</span><span class="st st-real" id="stReal" title="Black-spot rows with a public source, source URL and year range" hidden></span><span class="st st-assume" title="Risk multipliers, impact multipliers and the target are assumptions">Assumption</span><span class="st-text">Rider, ride log and the 5 other riders are simulated. Black spots are public only where a row says "Verified public".</span></div>
   <div id="nationalStrip" class="glass national" hidden></div>
   <div class="kpis">
     <div class="glass kpi"><div class="kpi-label" data-i18n="kpi_spots">Black spots tracked</div><div class="kpi-val" id="kpiSpots">0</div></div>
     <div class="glass kpi"><div class="kpi-label" data-i18n="kpi_events">Over-speed events</div><div class="kpi-val" id="kpiEvents">0</div></div>
-    <div class="glass kpi"><div class="kpi-label" data-i18n="kpi_score">Average rider score</div><div class="kpi-val" id="kpiScore">0</div><div class="kpi-sub">incl. 5 simulated riders</div></div>
-    <div class="glass kpi"><div class="kpi-label"><span data-i18n="kpi_prevented">Estimated crashes prevented</span> <em class="tag-est" data-i18n="estimate">estimate</em></div><div class="kpi-val" id="kpiPrevented">0</div><div class="kpi-sub" id="kpiPreventedSub"></div></div>
+    <div class="glass kpi"><div class="kpi-label"><span data-i18n="kpi_score">Average of 5 simulated riders</span> <em class="tag-est">simulated</em></div><div class="kpi-val" id="kpiScore">0</div><div class="kpi-sub">5 simulated riders: <span id="peerList"></span>. Not real data.<br>Your own score (this demo ride): <b id="kpiYou">100</b></div></div>
+    <div class="glass kpi"><div class="kpi-label"><span data-i18n="kpi_prevented">Estimated deaths prevented per year</span> <em class="tag-est" data-i18n="estimate">estimate</em></div><div class="kpi-val" id="kpiPrevented">0</div><div class="kpi-sub" id="kpiPreventedSub"></div></div>
+  </div>
+
+  <div class="kpis2">
+    <div class="glass kpi kpi-wide" id="complianceCard">
+      <div class="kpi-label"><span>% of traffic within limit</span> <em class="tag-est">simulated</em></div>
+      <div class="comp-grid">
+        <div>
+          <div class="kpi-val"><span id="kpiComp">0</span>%</div>
+          <div class="kpi-sub" id="kpiCompSub"></div>
+          <div class="ref-line">Reference: Sweden national roads: about 54% within limit (53.9% in 2022, Trafikverket; the 2024 ITF figure was not found)</div>
+          <label class="target">Target <span class="tag-assume" title="The 80% target is an editable assumption">Assumption</span> <input type="number" id="targetPct" min="0" max="100" step="1" value="80" aria-label="Target percent within limit">%</label>
+          <div id="targetGap" class="kpi-sub"></div>
+        </div>
+        <div>
+          <svg id="trendSvg" viewBox="0 0 260 110" class="trend" role="img" aria-label="Share within limit for the last 10 rides"></svg>
+          <div class="kpi-sub">Last 10 rides, simulated. <span class="lg lg-peer"></span>simulated riders <span class="lg lg-me"></span>your rides <span class="lg lg-tg"></span>target <span class="lg lg-se"></span>Sweden ~54%</div>
+        </div>
+      </div>
+    </div>
+    <div class="glass kpi kpi-wide retro">
+      <div class="kpi-label"><span>Speed assistance for the vehicles already on the road</span></div>
+      <p>The EU requires an overridable speed-limit warning in all new cars from July 2024, but second-hand vehicles aren't covered. SpeedSafe gives a similar warning to riders of existing two-wheelers through a phone.</p>
+      <p class="muted small"><b>Warning can be muted or overridden by the rider.</b> Idea adapted from the EU; evidence and rules are from another region.</p>
+    </div>
   </div>
 
   <div class="dash-grid">
@@ -91,8 +114,20 @@
           <button class="chip chip-amber" data-risk="medium">Medium</button>
           <button class="chip chip-green" data-risk="low">Low</button>
         </div>
-        <span class="mini-note">Black spot data: simulated</span>
+        <span class="mini-note" id="dataNote">Black spot data</span>
       </div>
+      <div class="layer-row">
+        <label class="tog"><input type="checkbox" id="distToggle"> <span>Black corridors per district, e-DAR 2023-2025 (public)</span></label>
+        <label class="tog"><input type="checkbox" id="hlDef"> <span>Highlight spots that meet the black spot definition</span></label>
+      </div>
+      <div class="mini-note" id="distNote" hidden></div>
+      <div class="data-tools">
+        <button class="btn small" id="loadCsvBtn">Load my CSV</button>
+        <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+        <button class="btn small ghost" id="resetDataBtn" hidden>Use built-in data</button>
+        <button class="btn small ghost" data-goto="data">Import wizard (Data tab)</button>
+      </div>
+      <div id="csvMsg" class="csv-msg" hidden></div>
       <div id="map" class="map" role="application" aria-label="Map of black spots"></div>
     </div>
 
@@ -119,6 +154,7 @@
           <div class="gauge-center"><div id="gaugeNum">100</div><div id="gaugeLabel" class="gauge-label">Excellent</div></div>
         </div>
         <p class="muted small center" data-i18n="insurer_note">Insurers could use this score for pay-how-you-drive discounts.</p>
+        <p class="mini-note center"><span class="tag-assume" title="The risk multipliers 1, 1.5 and 2 are our own assumption, not an official scale">Assumption</span> Penalty = excess km/h x 0.5 x risk multiplier (low 1, medium 1.5, high 2).</p>
       </div>
 
       <div class="glass log-card">
@@ -130,10 +166,24 @@
       </div>
     </aside>
   </div>
+
+  <div class="info-row">
+    <div class="glass pad" id="provCard">
+      <div class="card-title">Data provenance</div>
+      <ul id="provList" class="prov-list"></ul>
+    </div>
+    <div class="glass pad" id="bsdefCard">
+      <div class="card-title">Black spot definition</div>
+      <p><b>Black spot:</b> a stretch of about 500 m with 5 fatal or grievous-injury accidents, or 10 deaths, in the last 3 years (MoRTH definition).</p>
+      <p class="muted small" id="bsdefCount"></p>
+      <p class="mini-note">The check uses crashes_3yr and deaths_3yr from the data. It treats crashes_3yr as fatal or grievous-injury accidents, so check that your source counts them that way. Whether the crashes fall inside one 500 m stretch can't be checked from one point.</p>
+    </div>
+  </div>
 </section>
 
 <!-- 2. RIDER SIMULATOR -->
 <section id="tab-simulator" class="tab">
+  <div class="tab-status"><span class="st st-sim">Simulated</span><span class="st-text">Simulated ride on simulated routes. Black-spot limits come from the loaded data.</span></div>
   <div class="sim-grid">
     <div class="glass sim-controls">
       <div class="card-title">Ride controls <span class="badge-sim sm">Simulated data</span></div>
@@ -185,57 +235,103 @@
 
 <!-- 3. FIX PRIORITY -->
 <section id="tab-fix" class="tab">
+  <div class="tab-status"><span class="st st-sim">Simulated</span><span class="st st-assume" title="Reduction %, fix costs on simulated rows, safe speeds and the extra-crashes weight are assumptions">Assumption</span><span class="st-text">Ranking uses the loaded data. Rows say "Simulated", "Needs source" or "Verified public".</span></div>
   <div class="glass pad">
     <div class="fix-head">
       <div>
         <h2>Fix priority</h2>
-        <p class="muted">Ranked by expected benefit per rupee = (crashes &times; reduction %) / fix cost. Edit the reduction % assumption and the table re-ranks live. <b>Simulated data.</b></p>
+        <p class="muted">Ranked by expected benefit per rupee = (crashes &times; reduction %) / fix cost. Change the fix, cost or reduction % and the table re-ranks live.</p>
       </div>
       <div class="fix-filters">
         <input type="search" id="fixSearch" placeholder="Search name..." aria-label="Search black spots">
         <select id="fixType" aria-label="Filter by fix"><option value="">All fixes</option></select>
         <select id="fixRoad" aria-label="Filter by road type"><option value="">All road types</option></select>
-        <label class="weight">Weight per logged event <input type="number" id="evWeight" min="0" max="50" step="1" value="5" aria-label="Crash-equivalents per logged event"></label>
       </div>
+    </div>
+    <p class="safesys"><b>Safe System approach:</b> design roads so human mistakes don't become fatal. Speed matters most: the safe speed depends on what a person can survive in a crash on that kind of road.</p>
+    <div class="assume-row">
+      <span class="tag-assume" title="This weight is a demo assumption, not data">Assumption</span>
+      <label class="tog"><input type="checkbox" id="evOn"> <span>Demo assumption: each logged over-speed event counts as <input type="number" id="evWeight" min="0" max="50" step="1" value="5" aria-label="Extra crashes per logged over-speed event"> extra crashes</span></label>
+      <span class="muted small">Off by default, so the ranking reflects the data only.</span>
+      <div id="evNote" class="ev-note" hidden>Demo assumption is ON: the ranking includes simulated over-speed events, not only the data in the CSV.</div>
     </div>
     <div class="table-wrap">
       <table class="fix-table" id="fixTable">
         <thead><tr>
           <th data-k="rank">Rank</th><th data-k="name">Black spot</th><th data-k="state">State</th><th data-k="road_type">Road type</th>
-          <th data-k="eff" class="num">Crashes</th><th data-k="deaths" class="num">Deaths</th><th data-k="speed_limit" class="num">Limit</th>
-          <th data-k="fix">Suggested fix</th><th data-k="cost" class="num">Cost (INR)</th><th data-k="red" class="num">Reduction %</th>
+          <th data-k="eff" class="num">Crashes (3 yr)</th><th data-k="deaths" class="num">Deaths (3 yr)</th><th data-k="speed_limit" class="num">Limit</th>
+          <th data-k="safe" class="num">Recommended safe speed <span class="tag-ill" title="Illustrative values from general Safe System guidance, not an engineering design">illustrative</span></th>
+          <th data-k="fix">Suggested fix</th>
+          <th data-k="cost" class="num">Cost (INR) <span class="tag-assume" title="Fix costs on simulated rows are assumptions, not quotes. Edit them.">Assumption</span></th>
+          <th data-k="red" class="num">Reduction % <span class="tag-assume" title="Expected crash reduction per fix is an editable assumption, not a measured value">Assumption</span></th>
           <th data-k="bpr" class="num">Crashes avoided per &#8377; lakh</th><th data-k="risk">Risk</th>
         </tr></thead>
         <tbody id="fixBody"></tbody>
       </table>
     </div>
-    <p class="mini-note">Crashes column = recorded crashes + logged over-speed events &times; the weight above (demo assumption), so rider behaviour moves the ranking. Costs and crash counts are illustrative placeholders, not official figures.</p>
+    <p class="basis-line" id="fixBasis"></p>
+    <p class="mini-note">Crashes column = crashes_3yr from the data (plus extra crashes per logged event only when the demo assumption above is on). Fix menu: roundabout, median barrier, pedestrian crossing with refuge, lower speed limit review, rumble strips, signage, speed camera, street lighting (and speed breaker, used in the data). Default reduction % values are illustrative assumptions. Changing a fix keeps the old cost until you edit it. Recommended safe speeds are illustrative: urban road 30, junction 50, rural highway 70 (100 with a median barrier).</p>
   </div>
 </section>
 
 <!-- 4. ENFORCEMENT -->
 <section id="tab-enforce" class="tab">
-  <div class="glass pad mock-banner"><b>Mock-up, not a live system.</b> For older vehicles without onboard devices. Simulated data. No real camera, plate or person is involved.</div>
+  <div class="enf-banner" id="enfBanner" role="note"><b>MOCK-UP: PROPOSED, NOT A LIVE SYSTEM.</b> No real camera, vehicle record or fine is used.</div>
+  <div class="tab-status"><span class="st st-mock">Mock-up</span><span class="st st-prop">Proposed</span><span class="st-text">Interface only. For older vehicles without onboard devices. Every value on this page is made up.</span></div>
+  <div class="seg-row">
+    <div class="seg" id="enfMode" role="group" aria-label="Camera mode">
+      <button data-mode="single" class="active">Single-point camera</button>
+      <button data-mode="section">Section control (average speed)</button>
+    </div>
+  </div>
   <div class="enf-grid">
     <div class="glass pad">
-      <div class="card-title">Sample camera card <span class="badge-sim sm">Placeholder</span></div>
-      <div class="cam">
-        <svg viewBox="0 0 400 220" class="cam-svg" aria-label="Placeholder camera frame">
-          <rect width="400" height="220" fill="#0e1626"/>
-          <path d="M0 170 L400 150 L400 220 L0 220Z" fill="#17233b"/>
-          <path d="M120 220 L190 150 L215 150 L300 220Z" fill="#1d2c49"/>
-          <rect x="130" y="120" width="140" height="62" rx="12" fill="#26385c"/>
-          <rect x="165" y="152" width="70" height="20" rx="3" fill="#e5e7eb"/>
-          <text x="200" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#0b1220" font-family="monospace">TN 09 XX 0000</text>
-          <rect x="140" y="132" width="26" height="10" rx="3" fill="#F59E0B"/><rect x="234" y="132" width="26" height="10" rx="3" fill="#F59E0B"/>
-        </svg>
-        <div class="scan"></div>
-        <span class="cam-tag">PLACEHOLDER IMAGE</span>
-        <span class="cam-rec">&#9679; SIMULATED</span>
+      <div class="card-title" id="enfCardTitle">Sample camera card <span class="badge-sim sm">Placeholder</span></div>
+
+      <div id="singleView">
+        <div class="cam">
+          <svg viewBox="0 0 400 220" class="cam-svg" aria-label="Placeholder camera frame">
+            <rect width="400" height="220" fill="#0e1626"/>
+            <path d="M0 170 L400 150 L400 220 L0 220Z" fill="#17233b"/>
+            <path d="M120 220 L190 150 L215 150 L300 220Z" fill="#1d2c49"/>
+            <rect x="130" y="120" width="140" height="62" rx="12" fill="#26385c"/>
+            <rect x="165" y="152" width="70" height="20" rx="3" fill="#e5e7eb"/>
+            <text x="200" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#0b1220" font-family="monospace">TN 09 XX 0000</text>
+            <rect x="140" y="132" width="26" height="10" rx="3" fill="#F59E0B"/><rect x="234" y="132" width="26" height="10" rx="3" fill="#F59E0B"/>
+          </svg>
+          <div class="scan"></div>
+          <span class="cam-tag">PLACEHOLDER IMAGE</span>
+          <span class="cam-rec">&#9679; SIMULATED</span>
+        </div>
       </div>
+
+      <div id="sectionView" hidden>
+        <svg viewBox="0 0 400 190" class="sec-svg" role="img" aria-label="Two cameras A and B on a rural highway section">
+          <rect width="400" height="190" fill="#0e1626"/>
+          <path d="M0 150 Q90 110 200 120 T400 80 L400 190 L0 190Z" fill="#14213a"/>
+          <path d="M20 128 Q110 88 200 100 T380 62" fill="none" stroke="#2a3a5c" stroke-width="22" stroke-linecap="round"/>
+          <path d="M20 128 Q110 88 200 100 T380 62" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="10 10"/>
+          <g transform="translate(60,70)"><rect x="-4" y="0" width="8" height="42" fill="#94A3B8"/><rect x="-16" y="-14" width="32" height="18" rx="4" fill="#14B8A6"/><text y="-1" text-anchor="middle" font-size="12" font-weight="800" fill="#04201d">A</text></g>
+          <g transform="translate(340,40)"><rect x="-4" y="0" width="8" height="40" fill="#94A3B8"/><rect x="-16" y="-14" width="32" height="18" rx="4" fill="#14B8A6"/><text y="-1" text-anchor="middle" font-size="12" font-weight="800" fill="#04201d">B</text></g>
+          <path d="M60 165 L340 165" stroke="#F59E0B" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>
+          <text x="200" y="182" text-anchor="middle" font-size="14" font-weight="700" fill="#F59E0B" id="secDistLbl">5.0 km</text>
+          <text x="12" y="16" font-size="11" fill="#94A3B8">Rural highway section (simulated map, not a real road)</text>
+          <defs><marker id="ar" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle cx="3" cy="3" r="3" fill="#F59E0B"/></marker></defs>
+        </svg>
+        <div class="sec-grid">
+          <label class="field"><span>Section length, A to B (km, editable)</span><input type="number" id="secDist" min="0.5" max="50" step="0.5" value="5"></label>
+          <div class="fact"><small>Enters at A</small><b id="secA">-</b></div>
+          <div class="fact"><small>Exits at B</small><b id="secB">-</b></div>
+          <div class="fact"><small>Time in section</small><b id="secT">-</b></div>
+          <div class="fact"><small>Single-point camera at B would read</small><b id="secPoint">-</b><small>km/h (rider braked near it)</small></div>
+        </div>
+        <p class="explainer"><b>How it works:</b> measures speed over a stretch, so braking only near the camera doesn't help. Average speed = distance / (time at B &minus; time at A).</p>
+      </div>
+
       <div class="plate">TN 09 XX 0000</div>
+      <p class="plate-note">Fictional plate. No real vehicle data is processed.</p>
       <div class="meas">
-        <div><small>Measured speed</small><b id="enfSpeed">84</b> km/h</div>
+        <div><small id="measLbl">Measured speed</small><b id="enfSpeed">84</b> km/h</div>
         <div><small>Speed limit</small><b id="enfLimit">50</b> km/h</div>
         <div><small>Excess</small><b id="enfExcess" class="red">34</b> km/h</div>
       </div>
@@ -246,10 +342,10 @@
       <div class="card-title">Draft e-challan <span id="enfState" class="status caution">Draft</span></div>
       <dl class="challan">
         <dt>Draft reference</dt><dd id="chRef">DRAFT-2027-000123 (mock)</dd>
-        <dt>Vehicle</dt><dd>TN 09 XX 0000 (fake plate)</dd>
-        <dt>Location</dt><dd id="chLoc">Singaperumal Koil Junction (simulated)</dd>
+        <dt>Vehicle</dt><dd>TN 09 XX 0000 (fictional plate)</dd>
+        <dt>Location</dt><dd id="chLoc">Sample location (simulated)</dd>
         <dt>Offence</dt><dd id="chOff">Over-speeding by 34 km/h</dd>
-        <dt>Penalty</dt><dd>As per the applicable schedule, set by the authority (not computed here)</dd>
+        <dt>Penalty</dt><dd>As per the applicable schedule, set by the authority (no amount is shown or computed here)</dd>
         <dt>Offences in last 90 days</dt><dd id="chHist">4 (simulated)</dd>
       </dl>
       <div class="review">
@@ -265,24 +361,35 @@
       <div id="repeatBox" class="repeat"></div>
     </div>
   </div>
+  <div class="glass pad evid-card" id="sectionEvidence" hidden>
+    <div class="card-title">Evidence from other countries <span class="tag-ill">not Indian data</span></div>
+    <p>Meta-analysis: section control reduced all crashes by about 30% and killed-or-seriously-injured (KSI) crashes by about 56% (H&oslash;ye, 2014). Results are from other countries and may differ in India.</p>
+    <p class="mini-note">Section control is used in countries such as the UK, Norway and Austria. We adapted the idea only; the numbers above come from the cited study, not from this demo.</p>
+  </div>
 </section>
 
 <!-- 5. ROADMAP -->
 <section id="tab-roadmap" class="tab">
+  <div class="tab-status"><span class="st st-built">Built in demo</span><span class="st st-mock">Mock-up</span><span class="st st-prop">Proposed</span><span class="st-text">Each stage carries exactly one of these tags.</span></div>
   <div class="glass pad">
     <h2>Roadmap</h2>
-    <p class="muted">What is built in this demo and what is only proposed.</p>
+    <p class="muted">What is built in this demo, what is only an interface mock-up, and what is only proposed.</p>
     <ol class="timeline">
-      <li><span class="tl-dot built"></span><div class="tl-card"><span class="tag built">Built in demo</span><h3>Pilot: Tamil Nadu</h3><p>Rider simulator, black-spot warnings in English, Tamil and Hindi, event log, live spot risk, safe-speed score and fix-priority ranking, all on simulated data.</p></div></li>
-      <li><span class="tl-dot built"></span><div class="tl-card"><span class="tag built">Built in demo</span><h3>Scale: more states, same open data</h3><p>The same CSV format already carries sample rows for Karnataka, Maharashtra and Uttar Pradesh. Add rows from public crash data and the whole chain works for a new state without code changes.</p></div></li>
-      <li><span class="tl-dot prop"></span><div class="tl-card"><span class="tag prop">Proposed</span><h3>Connected bikes</h3><p>Telematics from two-wheelers with rider consent and anonymisation. Real speed traces would replace the simulator and sharpen spot risk. Not built.</p></div></li>
-      <li><span class="tl-dot prop"></span><div class="tl-card"><span class="tag prop">Proposed</span><h3>Future: V2V and authority dashboard</h3><p>Vehicle-to-vehicle alerts for new vehicles, and a dashboard for road authorities to track fixes and outcomes. Not built. The enforcement screen in this demo is a mock-up only.</p></div></li>
+      <li><span class="tl-dot built"></span><div class="tl-card"><span class="tag built">Built in demo</span><h3>Pilot: Tamil Nadu</h3><p>Rider simulator, black-spot warnings in English, Tamil and Hindi, event log, live spot risk, safe-speed score and fix-priority ranking, on simulated data.</p></div></li>
+      <li><span class="tl-dot built"></span><div class="tl-card"><span class="tag built">Built in demo</span><h3>Scale: more states, same open data</h3><p>The same CSV format carries sample rows for Karnataka, Maharashtra and Uttar Pradesh, and the Data tab imports and checks new rows. Real public data still has to be added and sourced.</p></div></li>
+      <li><span class="tl-dot mock"></span><div class="tl-card"><span class="tag mock">Mock-up</span><h3>Enforcement for older vehicles</h3><p>Single-point and section-control (average speed) camera screens, draft e-challan, human review and appeal. Interface only. No real camera, vehicle record or fine is used.</p></div></li>
+      <li><span class="tl-dot prop"></span><div class="tl-card"><span class="tag prop">Proposed</span><h3>Connected bikes</h3><p>Telematics from two-wheelers with rider consent and anonymisation. Real speed traces would replace the simulator. Not built.</p></div></li>
+      <li><span class="tl-dot prop"></span><div class="tl-card"><span class="tag prop">Proposed</span><h3>Future: V2V and authority dashboard</h3><p>Vehicle-to-vehicle alerts for new vehicles, and a dashboard for road authorities to track fixes and outcomes. Not built.</p></div></li>
     </ol>
+    <p class="access-note"><b>Data access:</b> connecting to Vahan, e-challan systems or manufacturer data needs government or company agreements and is not part of this prototype.</p>
   </div>
 </section>
 
 <!-- 6. IMPACT & EVIDENCE -->
 <section id="tab-impact" class="tab">
+  <div class="print-only print-head"><h1>SpeedSafe India: Impact and Evidence</h1><p>Prototype for the IIT Madras Road Safety Hackathon 2027 &middot; Team madhavan.ai.research &middot; Printed <span id="printDate"></span>. Estimates are assumption-based. Simulated data is marked as such.</p></div>
+  <div class="tab-status"><span class="st st-real" title="National and state figures as given in the brief">Real figures (from the brief)</span><span class="st st-assume">Assumption</span><span class="st st-est">Estimate</span><span class="st-text">Statistics are as supplied; the estimator below is an assumption-based estimate.</span></div>
+  <div class="tab-actions no-print"><button class="btn" id="printBtn">Print / Save as PDF</button></div>
   <div class="impact-grid">
     <div class="glass pad">
       <h2>India, 2025</h2>
@@ -311,41 +418,178 @@
     </div>
 
     <div class="glass pad">
-      <h2>Impact estimator <em class="tag-est">estimate</em></h2>
-      <p class="muted small">Editable assumptions. Applies to the black spots of the selected state (<b id="estScope">Tamil Nadu</b>).</p>
-      <label class="field"><span>Drop in over-speeding at flagged spots: <b id="dropVal">20</b>%</span>
-        <input type="range" id="dropInput" min="0" max="80" value="20"></label>
-      <label class="field"><span>Share of crashes at these spots linked to over-speeding: <b id="shareVal">35</b>%</span>
-        <input type="range" id="shareInput" min="0" max="100" value="35"></label>
-      <div class="est-out"><small>Estimated crashes avoided per year</small><b id="estOut">0</b><em class="tag-est">estimate</em></div>
-      <p class="muted small" id="estFormula"></p>
+      <h2>Impact estimator <em class="tag-est">Estimate</em> <em class="tag-assume" title="The speed cut, the share and the 70/130% range are assumptions you can edit">Assumption</em></h2>
+      <p class="muted small">Applies to the selected state: <b id="estScope">Tamil Nadu</b>. All inputs are editable.</p>
+      <p class="formula"><b>Deaths avoided</b> = deaths in the year &times; share of deaths at flagged spots &times; fatality reduction. Reduction = 1 &minus; (1 &minus; speed cut)<sup>n</sup>, with n = 4 for fatalities, 3 for serious injuries and 2 for all injury crashes (Nilsson power model).</p>
+      <label class="field"><span>Reduction in average speed: <b id="cutVal">5</b>%</span>
+        <input type="range" id="cutInput" min="0" max="30" step="1" value="5"></label>
+      <label class="field"><span>Share of deaths at flagged spots: <b id="shareVal">10</b>% <span class="tag-assume" title="Editable assumption. Replace it with the real share once flagged spots are verified">Assumption</span></span>
+        <input type="range" id="shareInput" min="0" max="100" step="1" value="10"></label>
+      <label class="field"><span id="deathsLbl">Deaths in the year</span>
+        <input type="number" id="deathsInput" min="0" step="1" placeholder="enter a figure" aria-label="Deaths in the year for the selected state"></label>
+      <div class="est-range">
+        <div class="est-out"><small>Low (70% of model)</small><b id="estLow">0</b><span id="estLowSh"></span></div>
+        <div class="est-out mid"><small>Central (100%)</small><b id="estMid">0</b><span id="estMidSh"></span></div>
+        <div class="est-out"><small>High (130% of model)</small><b id="estHigh">0</b><span id="estHighSh"></span></div>
+      </div>
+      <p class="muted small">Deaths avoided per year. <em class="tag-est">Estimate</em></p>
+      <p class="source-note"><b>Source note:</b> Nilsson power model from road safety literature: a 10% lower average speed gives about 34% fewer fatalities, 27% fewer serious-injury crashes and 19% fewer injury crashes (exponents 4, 3 and 2). Estimates from other countries; may differ on Indian roads.</p>
+      <p class="muted small" id="estBasis"></p>
     </div>
 
     <div class="glass pad">
       <h2>Limits of this demo</h2>
       <ul class="plain">
         <li><b>GPS error:</b> phone GPS can be off by several metres and drift in cities, so a 500 m zone can fire a little early or late.</li>
-        <li><b>Simulated data:</b> black-spot crash counts, costs, riders and routes are illustrative, not official records.</li>
+        <li><b>Simulated data:</b> rows marked "Simulated" have placeholder crash counts and costs, and the riders and routes are illustrative.</li>
         <li><b>Night and rain:</b> camera accuracy and GPS quality drop in poor light and weather. Not modelled here.</li>
         <li><b>Camera accuracy:</b> the enforcement screen is a mock-up. A real system needs certified, calibrated equipment.</li>
-        <li><b>Government data access:</b> official black-spot and crash datasets were not available to us; real deployment needs that access.</li>
-        <li><b>Estimates:</b> the impact numbers are assumption-driven estimates, not forecasts.</li>
+        <li><b>Government data access:</b> official black-spot and crash datasets, Vahan and e-challan systems were not available to us.</li>
+        <li><b>Estimates:</b> impact numbers are assumption-driven estimates based on other countries' evidence, not forecasts.</li>
       </ul>
       <h2>Privacy</h2>
       <p>Rider data would be used only with consent and in anonymised form. The demo stores nothing except a few settings and the simulated log in your own browser (localStorage).</p>
     </div>
   </div>
+  <p class="basis-line center" id="impactBasis"></p>
   <p class="mini-note center">National and Tamil Nadu figures are as given in the hackathon brief. Verify against the official MoRTH "Road Accidents in India" report before citing.</p>
+</section>
+
+<!-- 7. TEST -->
+<section id="tab-test" class="tab">
+  <div class="tab-status"><span class="st st-sim">Simulated test</span><span class="st-text">Not a field trial.</span></div>
+  <div class="glass pad mock-banner"><b>Simulated test, not a field trial.</b> It runs 10 simulated rides on the Tamil Nadu routes and checks the 500 m warning rule. It does not change your score or event log.</div>
+  <div class="glass pad">
+    <h2>Warning accuracy test</h2>
+    <p class="muted">Each ride has an expected outcome from its speed profile (warning if the rider is above the limit anywhere within 500 m of the black spot) and an actual outcome from the app's rule, sampled 10 times a second. Some rides sit right at the 500 m edge.</p>
+    <div class="btn-row">
+      <button class="btn primary" id="runTestBtn">Run test</button>
+      <button class="btn" id="dlTestBtn" disabled>Download test report (CSV)</button>
+      <label class="weight">Optional GPS error (m) <input type="number" id="gpsNoise" min="0" max="100" step="1" value="0" aria-label="GPS error in metres added to the test"></label>
+    </div>
+    <div id="testResults" hidden>
+      <div class="stat-grid six" id="testSummary"></div>
+      <div class="table-wrap"><table class="fix-table test-table"><thead><tr><th>#</th><th>Route</th><th>Black spot</th><th class="num">Limit</th><th>Speed profile</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead><tbody id="testBody"></tbody></table></div>
+      <p class="mini-note" id="testNote"></p>
+    </div>
+  </div>
+  <div class="glass pad failbox">
+    <h2>Failure cases</h2>
+    <ul class="plain">
+      <li><b>GPS error near the 500 m edge:</b> a position error of 10 to 20 m can start or end a warning early or late. The default run has no GPS error; use the optional GPS error box above to try it.</li>
+      <li><b>Low-speed jitter:</b> speed readings that bounce around the limit (for example 49 to 51 km/h) can give repeated, late or missed alerts. Not simulated.</li>
+      <li><b>Night and rain:</b> GPS quality and camera accuracy drop in poor light and weather. Not simulated.</li>
+      <li><b>Other limits:</b> straight-line routes, one rider, a perfect speed reading, and black-spot data that may be simulated. A field trial with real devices is still needed.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 8. DATA (import wizard) -->
+<section id="tab-data" class="tab">
+  <div class="tab-status"><span class="st st-real" title="Only rows with source = public and all three source fields filled">Real only if sourced</span><span class="st st-sim">Simulated rows stay labelled</span><span class="st-text">Nothing is geocoded or looked up automatically. You copy coordinates in yourself.</span></div>
+  <div class="glass pad">
+    <h2>Import wizard</h2>
+    <p class="muted">Bring in your own black-spot rows. Rows are checked here first; nothing changes on the map until you press Apply. Only rows whose source fields are filled can be marked public.</p>
+    <div class="btn-row">
+      <button class="btn primary" id="dtUploadBtn">Upload CSV</button>
+      <input type="file" id="dtUpload" accept=".csv,text/csv,text/plain" hidden>
+      <button class="btn" id="dtLoadCurrent">Load current data into editor</button>
+      <button class="btn" id="dtAddRow">Add blank row</button>
+      <button class="btn ghost" id="dtClear">Clear editor</button>
+    </div>
+    <details class="paste-box"><summary>Paste rows (comma or tab separated, from Excel or a CSV)</summary>
+      <textarea id="dtPaste" rows="5" placeholder="Paste rows here. With a header row, columns are matched by name. Without one, the column order is: id, name, state, district, road_ref, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source_name, source_url, year_range, geocode_note"></textarea>
+      <button class="btn small" id="dtPasteBtn">Add pasted rows to editor</button>
+    </details>
+    <p class="mini-note">Columns: id, name, state, district, road_ref (NH/SH number), lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source (public or simulated), source_name, source_url, year_range, geocode_note. Required: all except district, road_ref, source_name, source_url, year_range, geocode_note.</p>
+  </div>
+
+  <div class="glass pad dt-card">
+    <div class="card-title row-between"><span>Editor <span class="muted small" id="dtCount"></span></span>
+      <span class="btn-row inline"><select id="dtApplyMode" aria-label="How to apply"><option value="replace">Replace current data</option><option value="add">Add to current data</option></select>
+      <button class="btn good" id="dtApply" disabled>Apply to map</button>
+      <button class="btn" id="dtDownload">Download editor as CSV</button></span></div>
+    <div class="table-wrap dt-wrap"><table class="fix-table dt-table" id="dtTable">
+      <thead><tr><th>#</th><th>id</th><th>name</th><th>state</th><th>district</th><th>road_ref</th><th>lat (6-37)</th><th>lon (68-98)</th><th>limit</th><th>crashes_3yr</th><th>deaths_3yr</th><th>road_type</th><th>suggested_fix</th><th>fix_cost_inr</th><th>source_name</th><th>source_url</th><th>year_range</th><th>geocode_note</th><th>Mark as public</th><th>Check</th><th></th></tr></thead>
+      <tbody id="dtBody"></tbody>
+    </table></div>
+    <div id="dtErrors" class="csv-msg" hidden></div>
+    <div id="dtResult" class="mini-note"></div>
+  </div>
+
+  <div class="glass pad">
+    <div class="card-title">Geocode helper</div>
+    <p class="muted small">For rows without coordinates. Open the link, find the place on OpenStreetMap, then right-click the spot and choose "Show address" to read the latitude and longitude. Copy them into the row. No service is called from this app.</p>
+    <ul id="dtGeo" class="geo-list"></ul>
+  </div>
+
+  <div class="glass pad">
+    <div class="card-title">District layer file <span class="muted small">(data/district_black_corridors.csv)</span></div>
+    <p class="muted small">Columns: state, district, black_corridors, source_name, source_url, year_range. Optional: lat, lon (otherwise the bubble sits at the centre of the black spots with the same state and district). Paste your public data into the file and run <code>node scripts/build-embedded.js</code>, or load a file here for this browser only.</p>
+    <div class="btn-row"><button class="btn" id="dtDistBtn">Load district CSV</button><input type="file" id="dtDist" accept=".csv,text/csv" hidden><button class="btn ghost" id="dtDistReset">Use built-in district file</button></div>
+    <div id="dtDistMsg" class="csv-msg" hidden></div>
+  </div>
+</section>
+
+<!-- 9. ABOUT -->
+<section id="tab-about" class="tab">
+  <div class="tab-status"><span class="st st-built">Prototype</span><span class="st-text">What this is, what it is not, and what we assumed.</span></div>
+  <div class="impact-grid">
+    <div class="glass pad about">
+      <h2>About this demo</h2>
+      <dl class="challan">
+        <dt>Hackathon</dt><dd>IIT Madras Road Safety Hackathon 2027</dd>
+        <dt>Team</dt><dd>madhavan.ai.research</dd>
+        <dt>Status</dt><dd>Prototype for the IIT Madras Road Safety Hackathon 2027</dd>
+        <dt>Data</dt><dd>Black spots are "Verified public", "Needs source" or "Simulated", as marked on each row. Riders, routes and enforcement are simulated or mock-ups.</dd>
+      </dl>
+      <p class="access-note"><b>Data access:</b> connecting to Vahan, e-challan systems or manufacturer data needs government or company agreements and is not part of this prototype.</p>
+      <h3>Ideas adapted from other countries</h3>
+      <ul class="plain">
+        <li><b>EU intelligent speed assistance:</b> an overridable speed-limit warning in new cars. We give a similar warning to riders of existing two-wheelers through a phone.</li>
+        <li><b>Section control (UK, Norway, Austria):</b> average-speed enforcement over a stretch. Shown here only as a mock-up.</li>
+        <li><b>Vision Zero (Sweden) and the Safe System approach:</b> design roads so human mistakes don't become fatal. Used for the safe-speed column and the fix menu.</li>
+        <li><b>Speed-compliance KPI (Sweden):</b> the share of traffic within the limit, tracked over time.</li>
+      </ul>
+      <p class="mini-note">These are inspirations. The evidence behind them comes from other countries and may differ on Indian roads.</p>
+    </div>
+    <div class="glass pad">
+      <h2>Submission honesty checklist</h2>
+      <ul class="check" id="checklist"></ul>
+      <h3>Assumptions used (all editable or labelled)</h3>
+      <ul class="plain small">
+        <li>Expected crash reduction % per fix (Fix Priority)</li>
+        <li>Fix costs on simulated rows (Fix Priority)</li>
+        <li>Extra-crashes weight per logged event, off by default</li>
+        <li>Risk multipliers 1 / 1.5 / 2 and the risk thresholds 100 / 140</li>
+        <li>Recommended safe speeds by road type (illustrative)</li>
+        <li>Impact estimator: speed cut, share of deaths at flagged spots (10%), power-model exponents 4 / 3 / 2, shown at 70%, 100%, 130%</li>
+        <li>Compliance target (80%) and the 5 simulated riders' scores and passes</li>
+        <li>Enforcement samples: speeds, times, offence history</li>
+      </ul>
+      <p class="mini-note">Limits are listed on the Impact and Evidence page and on the Test page.</p>
+    </div>
+  </div>
 </section>
 
 </main>
 
-<footer class="footer">SpeedSafe India &middot; IIT Madras Road Safety Hackathon 2027 &middot; All rider, spot and enforcement data is <b>simulated</b>. Enforcement is a mock-up, not a live system.</footer>
+<footer class="footer">
+  <div class="legend" aria-label="Status legend"><b>Status:</b>
+    <span class="st st-real">Real</span> public data
+    <span class="st st-sim">Simulated</span> illustrative
+    <span class="st st-mock">Mock-up</span> interface only
+    <span class="st st-prop">Proposed</span> not built
+  </div>
+  <div>SpeedSafe India &middot; IIT Madras Road Safety Hackathon 2027 &middot; Team madhavan.ai.research &middot; Enforcement is a mock-up, not a live system.</div>
+</footer>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="data/embedded.js"></script>
 <script src="app.js"></script>
+<script src="accuracy.js"></script>
+<script src="datatab.js"></script>
 </body>
 </html>
