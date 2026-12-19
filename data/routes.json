@@ -1,5 +1,5 @@
 {
-  "note": "Simulated demo routes. Waypoints with a 'spot' id sit exactly on that black spot; other points are approximate.",
+  "note": "Simulated demo routes. posted_limit and section are simulated values on one route. Waypoints with a 'spot' id sit exactly on that black spot; other points are approximate.",
   "routes": [
     {
       "id": "r1",
@@ -19,6 +19,8 @@
       "id": "r2",
       "name": "Coimbatore to Salem, NH544",
       "defaultLimit": 60,
+      "posted_limit": 70,
+      "section": { "a_m": 20000, "b_m": 35000, "note": "SIMULATED section control proposal for a rural highway: cameras A and B are placed 20 km and 35 km along this route" },
       "points": [
         { "lat": 11.0100, "lon": 76.9800, "label": "Start: Coimbatore" },
         { "lat": 11.0260, "lon": 77.0000, "spot": "TN06" },

@@ -179,6 +179,36 @@
       <p class="mini-note">The check uses crashes_3yr and deaths_3yr from the data. It treats crashes_3yr as fatal or grievous-injury accidents, so check that your source counts them that way. Whether the crashes fall inside one 500 m stretch can't be checked from one point.</p>
     </div>
   </div>
+
+  <div class="glass pad" id="defectPanel">
+    <h2>Report a road defect <span class="st st-sim">Simulated demo</span></h2>
+    <p class="muted"><b>Simulated demo, no data is sent anywhere.</b> Reports are kept only in this browser (localStorage). Click the map to pick a location, choose a type and add an optional note. Do not type personal details.</p>
+    <div class="def-grid">
+      <div>
+        <div id="defMap" class="map map-def" role="application" aria-label="Click the map to pick the defect location"></div>
+        <p class="mini-note" id="defPick">No location picked yet. Click the map.</p>
+      </div>
+      <div class="def-form">
+        <label class="field"><span>Defect type</span>
+          <select id="defType"><option value="pothole">Pothole</option><option value="broken signal">Broken signal</option><option value="missing crossing">Missing crossing</option><option value="other">Other</option></select></label>
+        <label class="field"><span>Note (optional)</span>
+          <textarea id="defNote" rows="3" maxlength="200" placeholder="For example: deep pothole in the left lane"></textarea></label>
+        <div class="btn-row">
+          <button class="btn primary" id="defSave" disabled>Save report</button>
+          <button class="btn" id="defDownload">Download reports (CSV)</button>
+          <button class="btn ghost" id="defClear">Clear reports</button>
+        </div>
+        <p class="mini-note" id="defMsg" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="table-wrap def-wrap">
+      <table class="fix-table" id="defTable">
+        <thead><tr><th>#</th><th>Timestamp</th><th>Type</th><th>Location (lat, lon)</th><th>Note</th></tr></thead>
+        <tbody id="defBody"></tbody>
+      </table>
+    </div>
+    <p class="mini-note">Simulated demo. Nothing is uploaded, shared or checked by any authority.</p>
+  </div>
 </section>
 
 <!-- 2. RIDER SIMULATOR -->
@@ -231,6 +261,32 @@
       </div>
     </div>
   </div>
+
+  <div class="glass pad" id="avgPanel">
+    <h2>Section control (average speed) <span class="st st-sim">Simulated</span> <span class="st st-prop">Proposal for rural highways</span></h2>
+    <p class="muted">Two simulated cameras, A and B, sit on one route. The simulator records the (simulated) time at A and at B and computes <b>average speed = distance / time</b>. If the average is above the route's posted limit, an <b>average-speed violation</b> is logged. This is a proposal for rural highways, not a live system.</p>
+    <div class="sec-grid">
+      <div class="sec-facts">
+        <div class="fact"><small>Route</small><b id="avgRoute" class="sec-route">-</b></div>
+        <div class="fact"><small>Camera A (along route)</small><b id="avgA">-</b></div>
+        <div class="fact"><small>Camera B (along route)</small><b id="avgB">-</b></div>
+        <div class="fact"><small>Distance A to B (from route coordinates)</small><b id="avgDist">-</b></div>
+        <div class="fact"><small>Posted limit <span class="tag-ill">simulated</span></small><b id="avgLimit">-</b></div>
+      </div>
+      <div class="sec-result">
+        <div class="fact"><small>Result</small><span id="avgStatus" class="status caution">-</span></div>
+        <div class="sec-times">
+          <div><small>Time at A</small><b id="avgTimeA">-</b></div>
+          <div><small>Time at B</small><b id="avgTimeB">-</b></div>
+          <div><small>Elapsed</small><b id="avgElapsed">-</b></div>
+          <div><small>Average speed</small><b id="avgAvg">-</b></div>
+        </div>
+        <p class="mini-note" id="avgFormula"></p>
+        <div class="btn-row"><button class="btn primary" id="avgGoBtn">Use this route, start 1 km before camera A</button></div>
+        <p class="mini-note">Times use the simulated clock (they follow the 1x / 2x / 5x setting). Violations appear in the event log and the CSV export as type <code>avg_speed_violation</code>; they do not change the safe-speed score. Not recorded during demo mode. Simulated data.</p>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- 3. FIX PRIORITY -->
@@ -265,12 +321,36 @@
           <th data-k="cost" class="num">Cost (INR) <span class="tag-assume" title="Fix costs on simulated rows are assumptions, not quotes. Edit them.">Assumption</span></th>
           <th data-k="red" class="num">Reduction % <span class="tag-assume" title="Expected crash reduction per fix is an editable assumption, not a measured value">Assumption</span></th>
           <th data-k="bpr" class="num">Crashes avoided per &#8377; lakh</th><th data-k="risk">Risk</th>
+          <th data-k="tooHigh">Limit too high <span class="tag-ill" title="Simulated posted limit compared with the proposed safe speed. Does not change the ranking.">simulated</span></th>
         </tr></thead>
         <tbody id="fixBody"></tbody>
       </table>
     </div>
     <p class="basis-line" id="fixBasis"></p>
-    <p class="mini-note">Crashes column = crashes_3yr from the data (plus extra crashes per logged event only when the demo assumption above is on). Fix menu: roundabout, median barrier, pedestrian crossing with refuge, lower speed limit review, rumble strips, signage, speed camera, street lighting (and speed breaker, used in the data). Default reduction % values are illustrative assumptions. Changing a fix keeps the old cost until you edit it. Recommended safe speeds are illustrative: urban road 30, junction 50, rural highway 70 (100 with a median barrier).</p>
+    <p class="mini-note">Crashes column = crashes_3yr from the data (plus extra crashes per logged event only when the demo assumption above is on). Fix menu: roundabout, median barrier, pedestrian crossing with refuge, lower speed limit review, rumble strips, signage, speed camera, street lighting (and speed breaker, used in the data). Default reduction % values are illustrative assumptions. Changing a fix keeps the old cost until you edit it. Recommended safe speeds are illustrative: urban road 30, junction 50, rural highway 70 (100 with a median barrier). The "Limit too high" column comes from the risk-based speed check below and does not change the ranking.</p>
+  </div>
+
+  <div class="glass pad" id="riskPanel">
+    <h2>Risk-based speed check <span class="st st-sim">Simulated</span> <span class="st st-prop">Proposal</span></h2>
+    <p class="muted">Compares each spot's posted limit with a recommended safe speed for its kind of risk. The road type and posted limit are <b>simulated</b>. The recommended speed is a <b>proposal</b>.</p>
+    <div class="risk-grid">
+      <div>
+        <h3 class="small-h">Recommended safe speeds <span class="st st-prop">Proposal</span></h3>
+        <table class="fix-table risk-lookup"><thead><tr><th>Risk road type</th><th class="num">Safe speed</th></tr></thead><tbody id="riskLookup"></tbody></table>
+        <p class="source-note"><b>Source:</b> WHO Speed Management manual, Safe System speeds.</p>
+        <p class="source-note"><b>Note:</b> Posted limit values are the legal ceiling from MoRTH notification S.O. 1522(E), 6 April 2018, and are simulated, not real signs.</p>
+      </div>
+      <div>
+        <p class="risk-sum" id="riskSummary"></p>
+        <div class="table-wrap risk-wrap">
+          <table class="fix-table" id="riskTable">
+            <thead><tr><th>Black spot</th><th>Risk road type <span class="tag-ill">simulated</span></th><th class="num">Posted limit <span class="tag-ill">simulated</span></th><th class="num">Recommended safe speed <span class="tag-ill">proposal</span></th><th>Check</th></tr></thead>
+            <tbody id="riskBody"></tbody>
+          </table>
+        </div>
+        <p class="mini-note">Road type is worked out with simple rules from the spot name and road type (college, school, hospital or market = pedestrian conflict; junction, signal, circle, cross, merge, entry, exit, approach or toll = junction; expressway = divided highway; anything else = head-on risk). Posted limit is 100 for divided highways and 70 for the rest. The speed limit used by the rider warnings is a separate column and is not changed.</p>
+      </div>
+    </div>
   </div>
 </section>
 

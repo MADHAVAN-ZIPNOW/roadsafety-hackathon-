@@ -45,9 +45,9 @@ Not part of this prototype: connecting to Vahan, e-challan systems or manufactur
 
 `data/blackspots.csv` columns, in order:
 
-`id, name, state, district, road_ref, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source, source_name, source_url, year_range, geocode_note`
+`id, name, state, district, road_ref, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source, source_name, source_url, year_range, geocode_note, risk_road_type, posted_limit`
 
-Required: id, name, state, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source. `source` is `public` or `simulated`. Older files with `crashes` and `deaths` columns are still accepted. The `road_ref` column is the NH/SH number.
+Required: id, name, state, lat, lon, speed_limit, crashes_3yr, deaths_3yr, road_type, suggested_fix, fix_cost_inr, source. `source` is `public` or `simulated`. Older files with `crashes` and `deaths` columns are still accepted. The `road_ref` column is the NH/SH number. `risk_road_type` and `posted_limit` are optional (see "Risk-based speed check"); if they are blank, the app works them out.
 
 Checks (in plain language, row by row): lat 6-37, lon 68-98, required fields present, unique ids, numbers valid, `source` valid, URL starts with http(s), and **no two spots within 200 m**.
 
@@ -60,6 +60,40 @@ Checks (in plain language, row by row): lat 6-37, lon 68-98, required fields pre
 5. Apply (replace or add to the current data). The data is kept in this browser's localStorage. "Use built-in data" on the Dashboard goes back.
 
 The Dashboard also has a quick **Load my CSV** button that checks the same rules.
+
+## Risk-based speed check (Fix Priority tab)
+
+A panel under the fix-priority table compares each spot's posted limit with a recommended safe speed for its kind of risk. **All the values are simulated and the recommendation is a proposal, not an engineering or legal decision.**
+
+- **New CSV columns (both simulated):**
+  - `risk_road_type`: `pedestrian_conflict`, `junction`, `head_on_risk` or `divided_highway`. The existing `road_type` column (National Highway, Urban Arterial ...) keeps its meaning, so the new class has its own column.
+  - `posted_limit` (km/h): 100 for `divided_highway`, 70 for the others.
+- **How the type was assigned** (simple rules on the spot name and `road_type`): college, school, hospital or market = pedestrian_conflict; junction, signal, circle, cross, merge, entry, exit, approach or toll = junction; expressway = divided_highway; anything else = head_on_risk. The result for the 28 built-in rows: 20 junction, 1 pedestrian_conflict, 5 head_on_risk, 2 divided_highway.
+- **Recommended safe speeds (proposal):** pedestrian_conflict 30, junction 50, head_on_risk 70, divided_highway 100 km/h. Source: WHO Speed Management manual, Safe System speeds.
+- **Posted limit note:** the values are described as the legal ceiling from MoRTH notification S.O. 1522(E), 6 April 2018. They are simulated, not real signs. We have not checked that notification, and the app does not claim the values are real.
+- **Flag:** "Limit too high" appears when `posted_limit` is above the recommended speed. It shows in the panel and as a column in the fix-priority table. It does **not** change the ranking formula.
+- `speed_limit` (used for rider warnings, the demo and the Test tab) is a separate column and is unchanged.
+- A user CSV without the two columns still loads; the app fills them with the same rules.
+
+## Section control (average speed), Rider Simulator tab
+
+A panel under the simulator. **Everything in it is simulated, and it is a proposal for rural highways, not a live system.**
+
+- **Route:** "Coimbatore to Salem, NH544". Camera A is 20 km and camera B is 35 km along the route (set in `data/routes.json`, field `section`). The route also has a simulated `posted_limit` of 70 km/h.
+- **Distance:** A to B is computed from the route coordinates (haversine along the route line): 15.00 km.
+- **Timing:** the simulator records its own clock when the rider crosses A and B (interpolated inside the step, so it does not depend on the frame rate). The clock follows the 1x / 2x / 5x setting, so times are simulated seconds, not real ones.
+- **Result:** average speed = distance / (time at B - time at A). Above the posted limit = **average-speed violation**. Otherwise the panel says **Compliant**.
+- **Event log and CSV:** a violation is logged as event type `avg_speed_violation` (shown in the Dashboard event log, exported in the CSV with two new columns `section_km` and `section_seconds`). Compliant results are shown in the panel only. The event does not change the safe-speed score (score change 0), the over-speed count, the spot risk or the compliance KPI.
+- **How to try it:** press "Use this route, start 1 km before camera A", set a speed (for example 90 km/h for a violation, 60 km/h for compliant) and press Start. At 1x the 15 km takes about 10 minutes of real time at 90 km/h, so use 5x.
+- Not recorded during demo mode, so the demo is unchanged.
+
+## Report a road defect (Dashboard, bottom)
+
+A small form: click the map to pick a location, choose a type (pothole, broken signal, missing crossing, other), add an optional note (up to 200 characters) and save. **It is a simulated demo: nothing is sent anywhere.**
+
+- Reports are kept in the browser's localStorage (key `speedsafe.defects`) and shown in a table with a timestamp and as red "!" markers on the panel's own map.
+- "Download reports (CSV)" saves them as a file (notes starting with =, +, - or @ get a leading apostrophe so spreadsheets do not run them as formulas). "Clear reports" deletes them after a confirmation.
+- The panel uses its own map, so the black-spot map and its filters are unchanged. Reports are not shared between browsers or people and are not checked by any authority. Do not type personal details in the note.
 
 ## District layer
 

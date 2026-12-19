@@ -92,7 +92,7 @@ function setLang(l) {
 }
 
 /* ---------- 3. State (localStorage) ---------- */
-const KEY = 'speedsafe.v1', CSV_KEY = 'speedsafe.csv', DIST_KEY = 'speedsafe.districts';
+const KEY = 'speedsafe.v1', CSV_KEY = 'speedsafe.csv', DIST_KEY = 'speedsafe.districts', DEF_KEY = 'speedsafe.defects';
 const STATE_VERSION = 3;
 const DEFAULTS = {
   ver: STATE_VERSION, lang: 'en', state: 'Tamil Nadu', muted: false, events: [], score: 100, passes: 0, rideSeq: 1, reductions: {}, fixEdit: {},
@@ -123,7 +123,22 @@ const PEER_PASSES = [{ within: 3, total: 4 }, { within: 3, total: 4 }, { within:
 const BASE_DEATHS = { 'Tamil Nadu': 18503, 'ALL': 184769 };            // 2025 deaths, as given in the brief
 
 /** blackspots.csv columns, in order. */
-const COLS = ['id', 'name', 'state', 'district', 'road_ref', 'lat', 'lon', 'speed_limit', 'crashes_3yr', 'deaths_3yr', 'road_type', 'suggested_fix', 'fix_cost_inr', 'source', 'source_name', 'source_url', 'year_range', 'geocode_note'];
+const COLS = ['id', 'name', 'state', 'district', 'road_ref', 'lat', 'lon', 'speed_limit', 'crashes_3yr', 'deaths_3yr', 'road_type', 'suggested_fix', 'fix_cost_inr', 'source', 'source_name', 'source_url', 'year_range', 'geocode_note', 'risk_road_type', 'posted_limit'];
+/** Risk-based speed check (SIMULATED values; the recommendation is a PROPOSAL). `road_type` stays the descriptive type
+ *  (National Highway ...); the four-way risk class lives in `risk_road_type`. Both new columns are optional in a CSV. */
+const RISK_TYPES = ['pedestrian_conflict', 'junction', 'head_on_risk', 'divided_highway'];
+const SAFE_BY_TYPE = { pedestrian_conflict: 30, junction: 50, head_on_risk: 70, divided_highway: 100 };   // km/h, WHO Safe System speeds
+const RISK_LABEL = { pedestrian_conflict: 'Pedestrian conflict', junction: 'Junction', head_on_risk: 'Head-on risk', divided_highway: 'Divided highway' };
+/** Simple rules from the spot name and descriptive road type. Anything unclear becomes head_on_risk. */
+function classifyRisk(name, road) {
+  const n = String(name || '').toLowerCase(), r = String(road || '').toLowerCase();
+  if (/college|school|hospital|market/.test(n)) return 'pedestrian_conflict';
+  if (/junction|signal|circle|cross|merge|entry|exit|approach|toll/.test(n)) return 'junction';
+  if (r.includes('expressway') || n.includes('expressway')) return 'divided_highway';
+  return 'head_on_risk';
+}
+const defaultPosted = t => t === 'divided_highway' ? 100 : 70;                   // simulated "legal ceiling" by kind of road
+const limitTooHigh = s => s.posted > SAFE_BY_TYPE[s.riskType];
 const REQUIRED_COLS = ['id', 'name', 'state', 'lat', 'lon', 'speed_limit', 'crashes_3yr', 'deaths_3yr', 'road_type', 'suggested_fix', 'fix_cost_inr', 'source'];
 const LAT_RANGE = [6, 37], LON_RANGE = [68, 98], DUP_M = 200;
 
@@ -151,7 +166,7 @@ const rowsToCSV = rows => [COLS.join(',')].concat(rows.map(r => COLS.map(c => cs
 const isVerified = s => s.src === 'public' && !!s.srcName && !!s.srcUrl && !!s.yearRange;
 function spotToRow(s) {
   return { id: s.id, name: s.name, state: s.state, district: s.district, road_ref: s.roadRef, lat: s.lat, lon: s.lon, speed_limit: s.limit, crashes_3yr: s.crashes, deaths_3yr: s.deaths,
-    road_type: s.road, suggested_fix: s.fix, fix_cost_inr: s.cost, source: s.src, source_name: s.srcName, source_url: s.srcUrl, year_range: s.yearRange, geocode_note: s.geoNote };
+    road_type: s.road, suggested_fix: s.fix, fix_cost_inr: s.cost, source: s.src, source_name: s.srcName, source_url: s.srcUrl, year_range: s.yearRange, geocode_note: s.geoNote, risk_road_type: s.riskType, posted_limit: s.posted };
 }
 
 /**
@@ -188,11 +203,17 @@ function validateRows(rows, first = 2) {
     if (isNaN(cost) || cost <= 0) bad(`fix_cost_inr "${g(r, 'fix_cost_inr')}" must be a number above 0.`);
     if (!g(r, 'road_type')) bad('road_type is blank (for example National Highway).');
     if (!g(r, 'suggested_fix')) bad('suggested_fix is blank.');
+    // optional risk-check columns: blank means "work it out from the name and road type"
+    let rt = g(r, 'risk_road_type').toLowerCase().replace(/[\s-]+/g, '_'), posted = num(g(r, 'posted_limit'));
+    if (rt && !RISK_TYPES.includes(rt)) { bad(`risk_road_type "${g(r, 'risk_road_type')}" must be one of: ${RISK_TYPES.join(', ')} (or leave it blank).`); rt = ''; }
+    if (!rt) rt = classifyRisk(g(r, 'name'), g(r, 'road_type'));
+    if (g(r, 'posted_limit') !== '' && (isNaN(posted) || posted <= 0)) { bad(`posted_limit "${g(r, 'posted_limit')}" must be a number above 0 (or leave it blank).`); posted = NaN; }
+    if (isNaN(posted)) posted = defaultPosted(rt);
     if (src !== 'public' && src !== 'simulated') bad(`source must be "public" or "simulated" (found "${g(r, 'source')}").`);
     if (url && !/^https?:\/\//i.test(url)) bad('source_url must start with http:// or https://.');
     const spot = { id, name: g(r, 'name'), state: g(r, 'state'), district: g(r, 'district'), roadRef: g(r, 'road_ref'), lat, lon, limit: lim, crashes: cr, deaths: de,
       road: g(r, 'road_type') || '-', fix: g(r, 'suggested_fix') || '-', cost, src: src === 'public' ? 'public' : 'simulated', srcName: g(r, 'source_name'),
-      srcUrl: /^https?:\/\//i.test(url) ? url : '', yearRange: g(r, 'year_range'), geoNote: g(r, 'geocode_note') };
+      srcUrl: /^https?:\/\//i.test(url) ? url : '', yearRange: g(r, 'year_range'), geoNote: g(r, 'geocode_note'), riskType: rt, posted };
     spot.verified = isVerified(spot);
     if (src === 'public' && !spot.verified) warnings.push(`${tag(i, r)}: marked public but source_name, source_url or year_range is empty, so it shows "Needs source".`);
     spots.push(spot);
@@ -215,7 +236,7 @@ function validateCSV(text, delim = ',') {
   if (!text.trim()) return { spots: [], errors: ['The file is empty.'], warnings: [], rowErrors: [] };
   const { head, rows } = parseCSV(text, delim);
   const missing = REQUIRED_COLS.filter(c => !head.includes(c));
-  if (missing.length) return { spots: [], warnings: [], rowErrors: [], errors: [`Missing column(s): ${missing.join(', ')}. Required columns: ${REQUIRED_COLS.join(', ')}. Optional: district, road_ref, source_name, source_url, year_range, geocode_note.`] };
+  if (missing.length) return { spots: [], warnings: [], rowErrors: [], errors: [`Missing column(s): ${missing.join(', ')}. Required columns: ${REQUIRED_COLS.join(', ')}. Optional: district, road_ref, source_name, source_url, year_range, geocode_note, risk_road_type, posted_limit.`] };
   if (!rows.length) return { spots: [], warnings: [], rowErrors: [], errors: ['The file has a header row but no data rows.'] };
   return validateRows(rows, 2);
 }
@@ -273,7 +294,11 @@ async function loadData() {
     const pts = r.points.map(p => ({ lat: p.lat, lon: p.lon, label: p.label }));
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + haversine(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon));
-    return { id: r.id, name: r.name, defaultLimit: r.defaultLimit, pts, cum, total: cum[cum.length - 1], marks: [] };
+    const total = cum[cum.length - 1];
+    // SIMULATED section-control proposal: cameras A and B at fixed distances along this route (only some routes have one)
+    const sec = r.section ? { a: Math.min(r.section.a_m, total), b: Math.min(r.section.b_m, total), note: r.section.note || '' } : null;
+    if (sec) sec.len = sec.b - sec.a;                       // distance A to B, from the route coordinates (metres)
+    return { id: r.id, name: r.name, defaultLimit: r.defaultLimit, postedLimit: r.posted_limit, section: sec, pts, cum, total, marks: [] };
   });
   // use the user's saved CSV if there is a valid one, otherwise the built-in file
   let v = null;
@@ -493,7 +518,7 @@ $('#muteBtn').addEventListener('click', () => {
 });
 
 /* ---------- 8. Rider simulator ---------- */
-const sim = { running: false, route: 0, dist: 0, speed: 0, mult: 1, zone: null, demo: null, last: 0, over: false };
+const sim = { running: false, route: 0, dist: 0, speed: 0, mult: 1, zone: null, demo: null, last: 0, over: false, clock: 0, sec: null };
 const curRoute = () => ROUTES[sim.route];
 
 function posAt(R, d) {
@@ -508,6 +533,10 @@ function drawRoute() {
   MAPS.forEach(m => {
     if (m.routeLine) m.map.removeLayer(m.routeLine);
     m.routeLine = L.polyline(R.pts.map(p => [p.lat, p.lon]), { color: '#3B82F6', weight: 4, opacity: .8, dashArray: '2 8' }).addTo(m.map);
+    (m.secPins || []).forEach(p => m.map.removeLayer(p)); m.secPins = [];
+    if (R.section) [['A', R.section.a], ['B', R.section.b]].forEach(([k, d]) => {
+      m.secPins.push(L.marker(posAt(R, d), { icon: L.divIcon({ className: '', html: '<div class="sec-pin">' + k + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] }) }).bindPopup('Simulated camera ' + k + ' (section control proposal)').addTo(m.map));
+    });
   });
 }
 
@@ -568,7 +597,9 @@ function tick() {
   const now = performance.now(), dt = Math.min(0.25, (now - sim.last) / 1000); sim.last = now;
   const R = curRoute();
   if (sim.running) {
-    sim.dist += sim.speed / 3.6 * dt * sim.mult;
+    const prev = sim.dist, dtS = dt * sim.mult;           // dtS = simulated seconds in this step
+    sim.dist += sim.speed / 3.6 * dtS;
+    secStep(prev, sim.dist, dtS); sim.clock += dtS;
     if (sim.dist >= R.total) { sim.dist = R.total; sim.speed = 0; $('#speedSlider').value = 0; setRunning(false); toast('Route complete'); }
   }
   evaluate(); renderSim();
@@ -583,7 +614,7 @@ function toggleRun() {
 function resetSim() {
   stopDemo(true);
   S.rideSeq++; save();                                  // the next ride gets a new ride id (used by the compliance trend)
-  sim.running = false; sim.dist = 0; sim.speed = 0; sim.zone = null; sim.over = false;
+  sim.running = false; sim.dist = 0; sim.speed = 0; sim.zone = null; sim.over = false; sim.clock = 0; sim.sec = null;
   $('#speedSlider').value = 0; hideBanner();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   evaluate(); renderSim();
@@ -609,6 +640,7 @@ function renderSim() {
   $('#demoBtn').textContent = sim.demo ? t('stopdemo') : t('demo');
   $('#dashSpeed').textContent = sp;
   $('#dashRoute').textContent = (sim.running || sim.dist > 0) ? R.name : t('no_ride');
+  renderSection();
   MAPS.forEach(m => {
     if (!m.rider) m.rider = L.marker(sim.pos, { icon: L.divIcon({ className: '', html: '<div class="rider-pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 1000 }).addTo(m.map);
     m.rider.setLatLng(sim.pos);
@@ -616,6 +648,50 @@ function renderSim() {
   if (sim.running && $('#tab-simulator').classList.contains('active')) {
     const m = MAPS[1]; if (m.map.getSize().x > 0 && !m.map.getBounds().pad(-0.2).contains(sim.pos)) m.map.panTo(sim.pos, { animate: true, duration: .4 });
   }
+}
+
+/* ---------- 8b. Section control (average speed): SIMULATED proposal for rural highways ----------
+ * Camera A and B sit on one route. The simulator records the (simulated) clock at A and at B.
+ * Average speed = distance A to B / elapsed time. Above the route's posted_limit = "average-speed violation".
+ * Only violations go to the event log; the score is not changed (delta 0). Not recorded during demo mode. */
+const fmtClock = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+function secStep(prev, cur, dtS) {
+  const R = curRoute(), sc = R.section; if (!sc || sim.demo || cur <= prev) return;
+  const at = d => sim.clock + (d - prev) / (cur - prev) * dtS;          // simulated clock when the rider crossed distance d
+  if (!sim.sec && prev < sc.a && cur >= sc.a) sim.sec = { tA: at(sc.a), vA: sim.speed };
+  if (sim.sec && sim.sec.tB === undefined && prev < sc.b && cur >= sc.b) {
+    const tB = at(sc.b), secs = tB - sim.sec.tA, km = sc.len / 1000, avg = km / (secs / 3600), lim = R.postedLimit;
+    sim.sec.tB = tB; sim.sec.secs = secs; sim.sec.avg = avg; sim.sec.violation = avg > lim;
+    if (sim.sec.violation) {
+      const mk = R.marks[0] && spotById(R.marks[0].id);
+      logEvent({ type: 'avg_speed_violation', spotId: 'SECTION', spotName: R.name + ' (camera A to B)', state: mk ? mk.state : 'Tamil Nadu', speed: +avg.toFixed(1), limit: lim, excess: +(avg - lim).toFixed(1), mult: 0, delta: 0, secKm: +km.toFixed(2), secSec: Math.round(secs) });
+      toast('Average-speed violation: ' + avg.toFixed(1) + ' km/h over ' + km.toFixed(1) + ' km (limit ' + lim + ')', 'warn');
+    } else toast('Section control: compliant, average ' + avg.toFixed(1) + ' km/h', '');
+  }
+}
+function renderSection() {
+  const idx = ROUTES.findIndex(r => r.section); if (idx < 0 || !$('#avgPanel')) return;
+  const R = ROUTES[idx], sc = R.section, here = sim.route === idx, s = sim.sec;
+  $('#avgRoute').textContent = R.name; $('#avgA').textContent = (sc.a / 1000).toFixed(1) + ' km'; $('#avgB').textContent = (sc.b / 1000).toFixed(1) + ' km';
+  $('#avgDist').textContent = (sc.len / 1000).toFixed(2) + ' km'; $('#avgLimit').textContent = R.postedLimit + ' km/h';
+  let st, cls = '';
+  if (!here) st = 'Select this route (button below) to run the check.';
+  else if (!s) st = sim.dist >= sc.b ? 'Camera A was passed before this ride started. Reset and start again.' : 'Waiting for the rider to reach camera A.';
+  else if (s.tB === undefined) st = 'Timing: the rider passed A at ' + fmtClock(s.tA) + ' (simulated clock). Waiting for B.';
+  else { st = s.violation ? 'Average-speed violation' : 'Compliant'; cls = s.violation ? 'over' : 'safe'; }
+  const sEl = $('#avgStatus'); sEl.textContent = st; sEl.className = 'status ' + (cls || 'caution');
+  $('#avgTimeA').textContent = here && s ? fmtClock(s.tA) : '-'; $('#avgTimeB').textContent = here && s && s.tB !== undefined ? fmtClock(s.tB) : '-';
+  $('#avgElapsed').textContent = here && s && s.tB !== undefined ? fmtClock(s.secs) + ' (' + Math.round(s.secs) + ' s)' : '-';
+  $('#avgAvg').textContent = here && s && s.tB !== undefined ? s.avg.toFixed(1) + ' km/h' : '-';
+  $('#avgFormula').textContent = here && s && s.tB !== undefined
+    ? (sc.len / 1000).toFixed(2) + ' km / ' + (s.secs / 3600).toFixed(4) + ' h = ' + s.avg.toFixed(1) + ' km/h vs posted limit ' + R.postedLimit + ' km/h' : 'average speed = distance / (time at B - time at A)';
+}
+function secGo() {
+  const idx = ROUTES.findIndex(r => r.section), R = ROUTES[idx];
+  resetSim(); sim.route = idx; $('#routeSel').value = String(idx); drawRoute();
+  MAPS[1].map.fitBounds(L.latLngBounds(R.pts.map(p => [p.lat, p.lon])).pad(0.15));
+  sim.dist = Math.max(0, R.section.a - 1000); sim.zone = null; evaluate(); renderSim();
+  toast('Rider placed 1 km before camera A. Press Start (or Space) and set a speed.');
 }
 
 /* Demo mode: a scripted 60 s ride for screen recording. Resets the log and score first.
@@ -650,13 +726,60 @@ function stopDemo(silent) {
   if (sim.demo) { sim.demo = null; $('#demoProgress').hidden = true; $('#demoBar').style.width = '0'; if (!silent) renderSim(); }
 }
 
+/* ---------- 8c. Report a road defect (SIMULATED demo: stored in localStorage only, nothing is sent anywhere) ---------- */
+let defMap = null, defPickMk = null, defPick = null, defLayer = null;
+const loadDefects = () => { try { const v = JSON.parse(localStorage.getItem(DEF_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const saveDefects = list => { try { localStorage.setItem(DEF_KEY, JSON.stringify(list)); } catch (e) { toast('Could not save in this browser (storage is blocked or full).', 'bad'); } };
+const csvSafe = v => { v = String(v ?? ''); return /^[=+\-@]/.test(v) ? "'" + v : v; };   // stop spreadsheet formulas in the CSV
+function renderDefects() {
+  const list = loadDefects();
+  $('#defBody').innerHTML = list.slice().reverse().map((r, i) =>
+    `<tr><td>${list.length - i}</td><td>${esc(new Date(r.ts).toLocaleString('en-IN'))}</td><td>${esc(r.type)}</td><td>${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td>${esc(r.note || '-')}</td></tr>`).join('') ||
+    '<tr><td colspan="5" class="muted">No reports yet. Simulated demo, no data is sent anywhere.</td></tr>';
+  if (defLayer) { defLayer.clearLayers(); list.forEach(r => L.marker([r.lat, r.lon], { icon: L.divIcon({ className: '', html: '<div class="def-pin">!</div>', iconSize: [22, 22], iconAnchor: [11, 11] }) })
+    .bindPopup(`<b>${esc(r.type)}</b> (simulated demo)<br>${esc(new Date(r.ts).toLocaleString('en-IN'))}${r.note ? '<br>' + esc(r.note) : ''}`).addTo(defLayer)); }
+}
+function initDefects() {
+  if (!$('#defMap')) return;
+  const v = stateView(S.state);
+  defMap = L.map('defMap', { zoomControl: true, attributionControl: true }).setView(v.c, v.z);
+  L.tileLayer(TILES, { maxZoom: 16, attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors' }).addTo(defMap);
+  defLayer = L.layerGroup().addTo(defMap);
+  defMap.on('click', e => {
+    defPick = { lat: e.latlng.lat, lon: e.latlng.lng };
+    if (!defPickMk) defPickMk = L.circleMarker(e.latlng, { radius: 8, color: '#F59E0B', weight: 3, fillOpacity: .2 }).addTo(defMap); else defPickMk.setLatLng(e.latlng);
+    $('#defPick').textContent = `Picked: ${defPick.lat.toFixed(5)}, ${defPick.lon.toFixed(5)}`; $('#defSave').disabled = false;
+  });
+  $('#defSave').addEventListener('click', () => {
+    if (!defPick) return;
+    const list = loadDefects();
+    list.push({ ts: new Date().toISOString(), type: $('#defType').value, lat: defPick.lat, lon: defPick.lon, note: $('#defNote').value.trim().slice(0, 200) });
+    saveDefects(list); $('#defNote').value = ''; renderDefects();
+    $('#defMsg').textContent = 'Saved in this browser only (simulated demo). Pick a new location for the next report.';
+    toast('Defect report saved (simulated demo)');
+  });
+  $('#defDownload').addEventListener('click', () => {
+    const list = loadDefects(); if (!list.length) { toast('No reports to download yet', 'warn'); return; }
+    const q = x => '"' + String(x).replace(/"/g, '""') + '"';
+    downloadText('speedsafe-defect-reports.csv', ['report_no,timestamp_iso,type,lat,lon,note,data'].concat(list.map((r, i) =>
+      [i + 1, r.ts, r.type, r.lat.toFixed(6), r.lon.toFixed(6), csvSafe(r.note), 'simulated demo, no data sent anywhere'].map(q).join(','))).join('\n') + '\n', 'text/csv');
+    toast('Reports downloaded');
+  });
+  $('#defClear').addEventListener('click', () => {
+    if (!loadDefects().length) { toast('There are no reports to clear', 'warn'); return; }
+    if (!confirm('Clear all saved defect reports from this browser?')) return;
+    saveDefects([]); renderDefects(); $('#defMsg').textContent = 'Reports cleared.'; toast('Reports cleared');
+  });
+  renderDefects();
+}
+
 /* ---------- 9. Dashboard ---------- */
 const peerAvg = () => PEERS.reduce((a, b) => a + b, 0) / PEERS.length;   // average of the 5 SIMULATED riders only
 
 /** Passes grouped by ride, from the (simulated) ride log, for the selected state. */
 function ridesFromLog() {
   const m = new Map();
-  S.events.filter(e => S.state === 'ALL' || e.state === S.state).slice().reverse().forEach(e => {
+  S.events.filter(e => (e.type === 'overspeed' || e.type === 'safe') && (S.state === 'ALL' || e.state === S.state)).slice().reverse().forEach(e => {
     const id = e.rideId ?? 0, r = m.get(id) || { id, within: 0, total: 0 };
     r.total++; if (e.type === 'safe') r.within++; m.set(id, r);
   });
@@ -710,6 +833,7 @@ function renderDashboard() {
   const ul = $('#eventLog'), list = S.events.slice(0, 12);
   ul.innerHTML = list.length ? list.map(e => {
     const time = new Date(e.ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (e.type === 'avg_speed_violation') return `<li class="avg"><b>Average-speed violation (simulated)</b>${e.speed} km/h over ${e.secKm} km, limit ${e.limit} (+${e.excess}) · ${time}</li>`;
     return e.type === 'overspeed'
       ? `<li><b>${esc(e.spotName)}</b>${e.speed} km/h in ${e.limit} zone (+${e.excess}) · ${e.delta.toFixed(1)} pts · ${time}</li>`
       : `<li class="safe"><b>${esc(e.spotName)}</b>Safe pass · +${e.delta} pts · ${time}</li>`;
@@ -742,9 +866,9 @@ function renderProvenance() {
 
 function exportCSV() {
   if (!S.events.length) { toast('No events to export yet', 'warn'); return; }
-  const head = ['timestamp_iso', 'type', 'spot_id', 'spot_name', 'state', 'spot_data', 'speed_kmh', 'limit_kmh', 'excess_kmh', 'risk_multiplier', 'score_change', 'score_after', 'language', 'ride_data'];
+  const head = ['timestamp_iso', 'type', 'spot_id', 'spot_name', 'state', 'spot_data', 'speed_kmh', 'limit_kmh', 'excess_kmh', 'risk_multiplier', 'score_change', 'score_after', 'language', 'ride_data', 'section_km', 'section_seconds'];
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const rows = S.events.slice().reverse().map(e => { const sp = spotById(e.spotId); return [e.ts, e.type, e.spotId, e.spotName, e.state, sp ? (sp.verified ? 'verified public' : sp.src === 'public' ? 'needs source' : 'simulated') : 'unknown', e.speed, e.limit, e.excess, e.mult, e.delta, e.scoreAfter, e.lang, 'Simulated ride'].map(q).join(','); });
+  const rows = S.events.slice().reverse().map(e => { const sp = spotById(e.spotId); return [e.ts, e.type, e.spotId, e.spotName, e.state, sp ? (sp.verified ? 'verified public' : sp.src === 'public' ? 'needs source' : 'simulated') : (e.type === 'avg_speed_violation' ? 'simulated' : 'unknown'), e.speed, e.limit, e.excess, e.mult, e.delta, e.scoreAfter, e.lang, 'Simulated ride', e.secKm ?? '', e.secSec ?? ''].map(q).join(','); });
   downloadText('speedsafe-event-log.csv', head.join(',') + '\n' + rows.join('\n'), 'text/csv');
   toast('Event log exported');
 }
@@ -780,7 +904,7 @@ function fixRows() {
   const rows = visibleSpots().map(s => {
     // "extra crashes per event" is a demo assumption and only applies when the toggle is ON
     const eff = s.crashes + (S.evOn ? spotEvents(s.id) * S.evWeight : 0), red = redOf(s), risk = spotRisk(s), cost = costOf(s), ss = safeSpeed(s);
-    return { s, name: s.name, state: s.state, road_type: s.road, eff, deaths: s.deaths, speed_limit: s.limit, safe: ss.v, why: ss.why, cls: roadClass(s), fix: fixOf(s), cost, red, risk,
+    return { s, name: s.name, state: s.state, road_type: s.road, eff, deaths: s.deaths, speed_limit: s.limit, safe: ss.v, why: ss.why, cls: roadClass(s), fix: fixOf(s), cost, red, risk, tooHigh: limitTooHigh(s) ? 1 : 0,
       bpr: (eff * red / 100) / cost * 100000 }; // crashes avoided per Rs 1 lakh
   });
   const ranked = rows.slice().sort((a, b) => b.bpr - a.bpr); ranked.forEach((r, i) => { r.rank = i + 1; });
@@ -802,10 +926,24 @@ function renderFix(keepFocusSel) {
       `<td><select class="fix-sel" data-id="${esc(r.s.id)}" aria-label="Suggested fix for ${esc(r.name)}">${opts.map(o => `<option${o === r.fix ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>${edited ? '<br><small class="edited">changed: check the cost</small>' : ''}</td>` +
       `<td class="num"><input class="cost-in" type="number" min="1" step="1000" value="${r.cost}" data-id="${esc(r.s.id)}" aria-label="Fix cost in rupees for ${esc(r.name)}"></td>` +
       `<td class="num"><input class="red-in" type="number" min="0" max="100" step="1" value="${r.red}" data-id="${esc(r.s.id)}" aria-label="Expected reduction percent for ${esc(r.name)}"></td>` +
-      `<td class="num"><b>${r.bpr.toFixed(2)}</b></td><td><span class="riskbar" title="Risk ${r.risk}"><i style="width:${clamp(r.risk / max * 100, 4, 100)}%;background:${RISK_COL[lv]}"></i></span> <small>${r.risk}</small></td></tr>`;
-  }).join('') || '<tr><td colspan="13" class="muted">No black spots match the filters.</td></tr>';
+      `<td class="num"><b>${r.bpr.toFixed(2)}</b></td><td><span class="riskbar" title="Risk ${r.risk}"><i style="width:${clamp(r.risk / max * 100, 4, 100)}%;background:${RISK_COL[lv]}"></i></span> <small>${r.risk}</small></td>` +
+      `<td>${r.tooHigh ? '<span class="flag-high">Limit too high</span>' : '<span class="flag-ok">OK</span>'}</td></tr>`;
+  }).join('') || '<tr><td colspan="14" class="muted">No black spots match the filters.</td></tr>';
   $('#fixBasis').textContent = basisText(visibleSpots());
+  renderRisk();
   if (keepFocusSel) { const el = $(keepFocusSel); if (el) el.focus(); }
+}
+/** Risk-based speed check panel: lookup table (proposal) + one line per visible spot (simulated). Does not touch the ranking. */
+function renderRisk() {
+  $('#riskLookup').innerHTML = RISK_TYPES.map(t => `<tr><td>${esc(RISK_LABEL[t])} <small class="muted">(${t})</small></td><td class="num"><b>${SAFE_BY_TYPE[t]}</b> km/h</td></tr>`).join('');
+  const spots = visibleSpots().slice().sort((a, b) => (limitTooHigh(b) - limitTooHigh(a)) || a.name.localeCompare(b.name));
+  $('#riskBody').innerHTML = spots.map(s => {
+    const hi = limitTooHigh(s), rec = SAFE_BY_TYPE[s.riskType];
+    return `<tr><td><b>${esc(s.name)}</b><br><small class="muted">${esc(s.id)}</small></td><td>${esc(RISK_LABEL[s.riskType])}</td><td class="num">${s.posted} km/h</td>` +
+      `<td class="num"><b>${rec}</b> km/h</td><td>${hi ? `<span class="flag-high">Limit too high</span><br><small class="muted">${s.posted - rec} km/h above</small>` : '<span class="flag-ok">OK</span>'}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">No black spots in the selected view.</td></tr>';
+  const n = spots.length, hi = spots.filter(limitTooHigh).length;
+  $('#riskSummary').textContent = `${hi} of ${n} spots have a simulated posted limit above the proposed safe speed.`;
 }
 /** Filter dropdowns depend on the data, so they are refilled after a CSV load. */
 function refillFixFilters() {
@@ -964,7 +1102,8 @@ function renderAbout() {
 function showTab(name) {
   $$('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + name));
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  MAPS.forEach(m => m.map.invalidateSize()); setTimeout(() => MAPS.forEach(m => m.map.invalidateSize()), 60);
+  const inv = () => { MAPS.forEach(m => m.map.invalidateSize()); if (defMap) defMap.invalidateSize(); };
+  inv(); setTimeout(inv, 60);
   if (name === 'fix') renderFix();
   if (name === 'impact') playImpactAnim();
   if (name === 'about') renderAbout();
@@ -994,6 +1133,7 @@ function bindEvents() {
     setCsvMsg(['Back to the built-in data.'], 'ok'); toast('Using the built-in data again');
   });
   $('#routeSel').addEventListener('change', e => { resetSim(); sim.route = +e.target.value; drawRoute(); MAPS[1].map.fitBounds(L.latLngBounds(curRoute().pts.map(p => [p.lat, p.lon])).pad(0.15)); evaluate(); renderSim(); });
+  $('#avgGoBtn').addEventListener('click', secGo);
   $('#startBtn').addEventListener('click', toggleRun);
   $('#resetBtn').addEventListener('click', resetSim);
   $('#demoBtn').addEventListener('click', () => { if (sim.demo) { stopDemo(); setRunning(false); setSpeed(0); } else { startDemo(); if (sim.demo) showTab('dashboard'); } });
@@ -1028,5 +1168,6 @@ async function init() {
   ensureTimer();
   window.SS_READY = true;                                // datatab.js may load before or after init finishes
   if (window.dtInit) window.dtInit();
+  initDefects();
 }
 init();
