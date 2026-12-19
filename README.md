@@ -72,6 +72,7 @@ A panel under the fix-priority table compares each spot's posted limit with a re
 - **Recommended safe speeds (proposal):** pedestrian_conflict 30, junction 50, head_on_risk 70, divided_highway 100 km/h. Source: WHO Speed Management manual, Safe System speeds.
 - **Posted limit note:** the values are described as the legal ceiling from MoRTH notification S.O. 1522(E), 6 April 2018. They are simulated, not real signs. We have not checked that notification, and the app does not claim the values are real.
 - **Flag:** "Limit too high" appears when `posted_limit` is above the recommended speed. It shows in the panel and as a column in the fix-priority table. It does **not** change the ranking formula.
+- **How to read the flag (not a finding):** the flag is the output of two simulated or proposed inputs, a posted limit we set (70 or 100 km/h by rule) and a proposed safe speed. With the built-in rows most spots get flagged (the panel shows the count, for example 18 of the 19 Tamil Nadu spots), but that is a result of the inputs we chose. It says nothing about the real posted limits on real roads. Replace the simulated `posted_limit` values with surveyed ones before drawing any conclusion.
 - `speed_limit` (used for rider warnings, the demo and the Test tab) is a separate column and is unchanged.
 - A user CSV without the two columns still loads; the app fills them with the same rules.
 

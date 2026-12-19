@@ -943,7 +943,7 @@ function renderRisk() {
       `<td class="num"><b>${rec}</b> km/h</td><td>${hi ? `<span class="flag-high">Limit too high</span><br><small class="muted">${s.posted - rec} km/h above</small>` : '<span class="flag-ok">OK</span>'}</td></tr>`;
   }).join('') || '<tr><td colspan="5" class="muted">No black spots in the selected view.</td></tr>';
   const n = spots.length, hi = spots.filter(limitTooHigh).length;
-  $('#riskSummary').textContent = `${hi} of ${n} spots have a simulated posted limit above the proposed safe speed.`;
+  $('#riskSummary').textContent = `${hi} of ${n} spots are flagged because the simulated posted limit we set for them is above the proposed safe speed. This follows from the assumed inputs. It is not a finding about real roads.`;
 }
 /** Filter dropdowns depend on the data, so they are refilled after a CSV load. */
 function refillFixFilters() {
