@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpeedSafe India | IIT Madras Road Safety Hackathon 2027</title>
+<meta name="description" content="One speed compliance chain for every vehicle. Pilot: Tamil Nadu.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2314B8A6'/%3E%3Cpath d='M16 16 L24 9' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Skeleton loading splash (hidden once data is loaded) -->
+<div id="splash" class="splash" aria-live="polite">
+  <div class="splash-logo">SpeedSafe <span>India</span></div>
+  <div class="skel skel-line w60"></div>
+  <div class="skel-row"><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div></div>
+  <div class="skel skel-map"></div>
+</div>
+
+<!-- Full-width over-speed warning banner -->
+<div id="warnBanner" class="warn-banner" role="alert" aria-live="assertive" hidden>
+  <span class="warn-icon">&#9888;</span>
+  <span id="warnText" class="warn-text"></span>
+  <span id="warnDetail" class="warn-detail"></span>
+</div>
+
+<!-- Sticky top navigation -->
+<header class="nav" id="nav">
+  <div class="nav-row">
+    <div class="brand"><span class="brand-dot"></span>SpeedSafe <b>India</b></div>
+    <div class="nav-controls">
+      <label class="sel-wrap"><span class="sr-only">State</span>
+        <select id="stateSel" aria-label="State">
+          <option value="Tamil Nadu">Tamil Nadu</option>
+          <option value="Karnataka">Karnataka</option>
+          <option value="Maharashtra">Maharashtra</option>
+          <option value="Uttar Pradesh">Uttar Pradesh</option>
+          <option value="ALL" data-i18n="all_india">All India</option>
+        </select>
+      </label>
+      <div class="lang" role="group" aria-label="Language">
+        <button data-lang="en" class="active">EN</button>
+        <button data-lang="ta">தமிழ்</button>
+        <button data-lang="hi">हिन्दी</button>
+      </div>
+      <button id="muteBtn" class="icon-btn" aria-label="Mute voice and beep" title="Mute / unmute">&#128266;</button>
+      <span class="badge-sim" data-i18n="sim_label">Simulated data</span>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <button class="tab-btn active" data-tab="dashboard" data-i18n="nav_dashboard">Dashboard</button>
+    <button class="tab-btn" data-tab="simulator" data-i18n="nav_sim">Rider Simulator</button>
+    <button class="tab-btn" data-tab="fix" data-i18n="nav_fix">Fix Priority</button>
+    <button class="tab-btn" data-tab="enforce" data-i18n="nav_enf">Enforcement</button>
+    <button class="tab-btn" data-tab="roadmap" data-i18n="nav_road">Roadmap</button>
+    <button class="tab-btn" data-tab="impact" data-i18n="nav_impact">Impact &amp; Evidence</button>
+  </nav>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">IIT Madras Road Safety Hackathon 2027</p>
+    <h1>SpeedSafe <span class="grad">India</span></h1>
+    <p class="tagline">One speed compliance chain for every vehicle. Pilot: Tamil Nadu.</p>
+    <p class="chain">Over-speed near a black spot &rarr; warning (text + voice) &rarr; event logged &rarr; spot risk and rider score update &rarr; fix-priority re-ranks</p>
+  </div>
+  <div class="tricolour"><i></i><i></i><i></i></div>
+</section>
+
+<main class="container">
+
+<!-- 1. DASHBOARD -->
+<section id="tab-dashboard" class="tab active">
+  <div id="nationalStrip" class="glass national" hidden></div>
+  <div class="kpis">
+    <div class="glass kpi"><div class="kpi-label" data-i18n="kpi_spots">Black spots tracked</div><div class="kpi-val" id="kpiSpots">0</div></div>
+    <div class="glass kpi"><div class="kpi-label" data-i18n="kpi_events">Over-speed events</div><div class="kpi-val" id="kpiEvents">0</div></div>
+    <div class="glass kpi"><div class="kpi-label" data-i18n="kpi_score">Average rider score</div><div class="kpi-val" id="kpiScore">0</div><div class="kpi-sub">incl. 5 simulated riders</div></div>
+    <div class="glass kpi"><div class="kpi-label"><span data-i18n="kpi_prevented">Estimated crashes prevented</span> <em class="tag-est" data-i18n="estimate">estimate</em></div><div class="kpi-val" id="kpiPrevented">0</div><div class="kpi-sub" id="kpiPreventedSub"></div></div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="glass map-card">
+      <div class="map-head">
+        <div class="chips" id="riskChips">
+          <button class="chip active" data-risk="all">All</button>
+          <button class="chip chip-red" data-risk="high">High risk</button>
+          <button class="chip chip-amber" data-risk="medium">Medium</button>
+          <button class="chip chip-green" data-risk="low">Low</button>
+        </div>
+        <span class="mini-note">Black spot data: simulated</span>
+      </div>
+      <div id="map" class="map" role="application" aria-label="Map of black spots"></div>
+    </div>
+
+    <aside class="side">
+      <div class="glass rider-card">
+        <div class="card-title" data-i18n="live_rider">Live rider</div>
+        <div class="rider-row">
+          <div class="rider-stat"><span id="dashSpeed">0</span><small>km/h</small></div>
+          <div class="rider-meta">
+            <span id="dashStatus" class="status safe">Safe</span>
+            <div id="dashRoute" class="muted small">No ride in progress</div>
+            <button class="btn small" data-goto="simulator">Open simulator</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass gauge-card">
+        <div class="card-title" data-i18n="score_title">Safe-speed score</div>
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 140 140" class="gauge" aria-hidden="true">
+            <circle class="g-bg" cx="70" cy="70" r="58"></circle>
+            <circle class="g-fg" id="gaugeFg" cx="70" cy="70" r="58"></circle>
+          </svg>
+          <div class="gauge-center"><div id="gaugeNum">100</div><div id="gaugeLabel" class="gauge-label">Excellent</div></div>
+        </div>
+        <p class="muted small center" data-i18n="insurer_note">Insurers could use this score for pay-how-you-drive discounts.</p>
+      </div>
+
+      <div class="glass log-card">
+        <div class="card-title row-between"><span data-i18n="event_log">Event log</span>
+          <span><button class="btn small ghost" id="exportBtn" data-i18n="export_csv">Export CSV</button>
+          <button class="btn small ghost" id="clearBtn">Clear</button></span></div>
+        <ul id="eventLog" class="event-log"></ul>
+        <p class="mini-note">Simulated data. Events come from the rider simulator.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- 2. RIDER SIMULATOR -->
+<section id="tab-simulator" class="tab">
+  <div class="sim-grid">
+    <div class="glass sim-controls">
+      <div class="card-title">Ride controls <span class="badge-sim sm">Simulated data</span></div>
+      <label class="field"><span>Route (Tamil Nadu)</span>
+        <select id="routeSel"></select></label>
+      <div class="btn-row">
+        <button class="btn primary" id="startBtn" data-i18n="start">Start</button>
+        <button class="btn" id="resetBtn" data-i18n="reset">Reset</button>
+        <button class="btn demo" id="demoBtn" data-i18n="demo">Demo mode</button>
+      </div>
+      <div id="demoProgress" class="demo-progress" hidden><div id="demoBar"></div><span id="demoTime">0s / 60s</span></div>
+      <label class="field"><span><span data-i18n="speed">Speed</span>: <b id="speedVal">0</b> km/h</span>
+        <input type="range" id="speedSlider" min="0" max="120" value="0"></label>
+      <div class="field"><span>Simulation speed</span>
+        <div class="seg" id="multSeg">
+          <button data-mult="1" class="active">1x</button><button data-mult="2">2x</button><button data-mult="5">5x</button>
+        </div></div>
+      <p class="muted small">Tip: press <kbd>Space</kbd> to start or pause. Warnings fire inside 500 m of a black spot when speed is above its limit.</p>
+      <div class="field"><span>Warning language</span>
+        <div class="muted small">Use EN / தமிழ் / हिन्दी at the top. Voice needs a matching voice installed in your browser.</div></div>
+    </div>
+
+    <div class="sim-main">
+      <div class="glass speedo-card">
+        <div class="speedo-grid">
+          <div class="speedo">
+            <svg viewBox="0 0 200 130" class="speedo-svg" aria-hidden="true">
+              <path class="sp-bg" d="M20 110 A80 80 0 0 1 180 110"></path>
+              <path class="sp-fg" id="speedArc" d="M20 110 A80 80 0 0 1 180 110"></path>
+              <line id="limitTick" class="sp-limit" x1="0" y1="0" x2="0" y2="0"></line>
+            </svg>
+            <div class="speedo-num"><span id="speedNum">0</span><small>km/h</small></div>
+          </div>
+          <div class="speedo-facts">
+            <div class="fact"><small data-i18n="limit">Speed limit</small><b id="limitNum">60</b><small>km/h</small></div>
+            <div class="fact"><small data-i18n="next_spot">Next black spot</small><b id="nextDist">-</b><small id="nextName" class="ellip">-</small></div>
+            <div class="fact"><small>Status</small><span id="simStatus" class="status safe">Safe</span></div>
+          </div>
+        </div>
+        <div class="progress"><div id="routeBar"></div></div>
+        <div class="muted small" id="routeInfo">Route: -</div>
+      </div>
+      <div class="glass map-card">
+        <div id="simMap" class="map map-sim" role="application" aria-label="Rider route map"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. FIX PRIORITY -->
+<section id="tab-fix" class="tab">
+  <div class="glass pad">
+    <div class="fix-head">
+      <div>
+        <h2>Fix priority</h2>
+        <p class="muted">Ranked by expected benefit per rupee = (crashes &times; reduction %) / fix cost. Edit the reduction % assumption and the table re-ranks live. <b>Simulated data.</b></p>
+      </div>
+      <div class="fix-filters">
+        <input type="search" id="fixSearch" placeholder="Search name..." aria-label="Search black spots">
+        <select id="fixType" aria-label="Filter by fix"><option value="">All fixes</option></select>
+        <select id="fixRoad" aria-label="Filter by road type"><option value="">All road types</option></select>
+        <label class="weight">Weight per logged event <input type="number" id="evWeight" min="0" max="50" step="1" value="5" aria-label="Crash-equivalents per logged event"></label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="fix-table" id="fixTable">
+        <thead><tr>
+          <th data-k="rank">Rank</th><th data-k="name">Black spot</th><th data-k="state">State</th><th data-k="road_type">Road type</th>
+          <th data-k="eff" class="num">Crashes</th><th data-k="deaths" class="num">Deaths</th><th data-k="speed_limit" class="num">Limit</th>
+          <th data-k="fix">Suggested fix</th><th data-k="cost" class="num">Cost (INR)</th><th data-k="red" class="num">Reduction %</th>
+          <th data-k="bpr" class="num">Crashes avoided per &#8377; lakh</th><th data-k="risk">Risk</th>
+        </tr></thead>
+        <tbody id="fixBody"></tbody>
+      </table>
+    </div>
+    <p class="mini-note">Crashes column = recorded crashes + logged over-speed events &times; the weight above (demo assumption), so rider behaviour moves the ranking. Costs and crash counts are illustrative placeholders, not official figures.</p>
+  </div>
+</section>
+
+<!-- 4. ENFORCEMENT -->
+<section id="tab-enforce" class="tab">
+  <div class="glass pad mock-banner"><b>Mock-up, not a live system.</b> For older vehicles without onboard devices. Simulated data. No real camera, plate or person is involved.</div>
+  <div class="enf-grid">
+    <div class="glass pad">
+      <div class="card-title">Sample camera card <span class="badge-sim sm">Placeholder</span></div>
+      <div class="cam">
+        <svg viewBox="0 0 400 220" class="cam-svg" aria-label="Placeholder camera frame">
+          <rect width="400" height="220" fill="#0e1626"/>
+          <path d="M0 170 L400 150 L400 220 L0 220Z" fill="#17233b"/>
+          <path d="M120 220 L190 150 L215 150 L300 220Z" fill="#1d2c49"/>
+          <rect x="130" y="120" width="140" height="62" rx="12" fill="#26385c"/>
+          <rect x="165" y="152" width="70" height="20" rx="3" fill="#e5e7eb"/>
+          <text x="200" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#0b1220" font-family="monospace">TN 09 XX 0000</text>
+          <rect x="140" y="132" width="26" height="10" rx="3" fill="#F59E0B"/><rect x="234" y="132" width="26" height="10" rx="3" fill="#F59E0B"/>
+        </svg>
+        <div class="scan"></div>
+        <span class="cam-tag">PLACEHOLDER IMAGE</span>
+        <span class="cam-rec">&#9679; SIMULATED</span>
+      </div>
+      <div class="plate">TN 09 XX 0000</div>
+      <div class="meas">
+        <div><small>Measured speed</small><b id="enfSpeed">84</b> km/h</div>
+        <div><small>Speed limit</small><b id="enfLimit">50</b> km/h</div>
+        <div><small>Excess</small><b id="enfExcess" class="red">34</b> km/h</div>
+      </div>
+      <button class="btn" id="enfNext">Load next sample case</button>
+    </div>
+
+    <div class="glass pad">
+      <div class="card-title">Draft e-challan <span id="enfState" class="status caution">Draft</span></div>
+      <dl class="challan">
+        <dt>Draft reference</dt><dd id="chRef">DRAFT-2027-000123 (mock)</dd>
+        <dt>Vehicle</dt><dd>TN 09 XX 0000 (fake plate)</dd>
+        <dt>Location</dt><dd id="chLoc">Singaperumal Koil Junction (simulated)</dd>
+        <dt>Offence</dt><dd id="chOff">Over-speeding by 34 km/h</dd>
+        <dt>Penalty</dt><dd>As per the applicable schedule, set by the authority (not computed here)</dd>
+        <dt>Offences in last 90 days</dt><dd id="chHist">4 (simulated)</dd>
+      </dl>
+      <div class="review">
+        <div class="review-title">Mandatory human review</div>
+        <p class="muted small">No challan is issued automatically. A trained officer must check the evidence and decide.</p>
+        <div class="btn-row">
+          <button class="btn good" id="enfApprove">Approve</button>
+          <button class="btn bad" id="enfReject">Reject</button>
+          <button class="btn" id="enfAppeal" disabled>Appeal</button>
+        </div>
+        <p class="muted small" id="enfHint">Appeal becomes available once a challan is approved and issued.</p>
+      </div>
+      <div id="repeatBox" class="repeat"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. ROADMAP -->
+<section id="tab-roadmap" class="tab">
+  <div class="glass pad">
+    <h2>Roadmap</h2>
+    <p class="muted">What is built in this demo and what is only proposed.</p>
+    <ol class="timeline">
+      <li><span class="tl-dot built"></span><div class="tl-card"><span class="tag built">Built in demo</span><h3>Pilot: Tamil Nadu</h3><p>Rider simulator, black-spot warnings in English, Tamil and Hindi, event log, live spot risk, safe-speed score and fix-priority ranking, all on simulated data.</p></div></li>
+      <li><span class="tl-dot built"></span><div class="tl-card"><span class="tag built">Built in demo</span><h3>Scale: more states, same open data</h3><p>The same CSV format already carries sample rows for Karnataka, Maharashtra and Uttar Pradesh. Add rows from public crash data and the whole chain works for a new state without code changes.</p></div></li>
+      <li><span class="tl-dot prop"></span><div class="tl-card"><span class="tag prop">Proposed</span><h3>Connected bikes</h3><p>Telematics from two-wheelers with rider consent and anonymisation. Real speed traces would replace the simulator and sharpen spot risk. Not built.</p></div></li>
+      <li><span class="tl-dot prop"></span><div class="tl-card"><span class="tag prop">Proposed</span><h3>Future: V2V and authority dashboard</h3><p>Vehicle-to-vehicle alerts for new vehicles, and a dashboard for road authorities to track fixes and outcomes. Not built. The enforcement screen in this demo is a mock-up only.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 6. IMPACT & EVIDENCE -->
+<section id="tab-impact" class="tab">
+  <div class="impact-grid">
+    <div class="glass pad">
+      <h2>India, 2025</h2>
+      <div class="stat-grid">
+        <div class="stat"><b data-count="503945">5,03,945</b><small>road accidents</small></div>
+        <div class="stat"><b data-count="184769">1,84,769</b><small>deaths</small></div>
+      </div>
+      <div class="bars">
+        <div class="bar"><span>Two-wheeler users, share of deaths</span><div><i style="--w:47.7%"></i></div><b>47.7%</b></div>
+        <div class="bar"><span>Pedestrians, share of deaths</span><div><i style="--w:20.4%"></i></div><b>20.4%</b></div>
+        <div class="bar"><span>Rural areas</span><div><i style="--w:71.5%"></i></div><b>71.5%</b></div>
+      </div>
+    </div>
+    <div class="glass pad">
+      <h2>Tamil Nadu pilot, 2025</h2>
+      <div class="stat-grid">
+        <div class="stat"><b>71,221</b><small>accidents (highest in India)</small></div>
+        <div class="stat"><b>18,503</b><small>deaths (second-highest, behind Uttar Pradesh)</small></div>
+        <div class="stat"><b>11,755</b><small>two-wheeler users killed</small></div>
+        <div class="stat"><b>4,652</b><small>pedestrians killed</small></div>
+      </div>
+      <div class="bars">
+        <div class="bar"><span>Two groups combined, share of deaths</span><div><i style="--w:88.7%"></i></div><b>88.7%</b></div>
+      </div>
+      <p><b>8,160</b> deaths were of people without helmets.</p>
+    </div>
+
+    <div class="glass pad">
+      <h2>Impact estimator <em class="tag-est">estimate</em></h2>
+      <p class="muted small">Editable assumptions. Applies to the black spots of the selected state (<b id="estScope">Tamil Nadu</b>).</p>
+      <label class="field"><span>Drop in over-speeding at flagged spots: <b id="dropVal">20</b>%</span>
+        <input type="range" id="dropInput" min="0" max="80" value="20"></label>
+      <label class="field"><span>Share of crashes at these spots linked to over-speeding: <b id="shareVal">35</b>%</span>
+        <input type="range" id="shareInput" min="0" max="100" value="35"></label>
+      <div class="est-out"><small>Estimated crashes avoided per year</small><b id="estOut">0</b><em class="tag-est">estimate</em></div>
+      <p class="muted small" id="estFormula"></p>
+    </div>
+
+    <div class="glass pad">
+      <h2>Limits of this demo</h2>
+      <ul class="plain">
+        <li><b>GPS error:</b> phone GPS can be off by several metres and drift in cities, so a 500 m zone can fire a little early or late.</li>
+        <li><b>Simulated data:</b> black-spot crash counts, costs, riders and routes are illustrative, not official records.</li>
+        <li><b>Night and rain:</b> camera accuracy and GPS quality drop in poor light and weather. Not modelled here.</li>
+        <li><b>Camera accuracy:</b> the enforcement screen is a mock-up. A real system needs certified, calibrated equipment.</li>
+        <li><b>Government data access:</b> official black-spot and crash datasets were not available to us; real deployment needs that access.</li>
+        <li><b>Estimates:</b> the impact numbers are assumption-driven estimates, not forecasts.</li>
+      </ul>
+      <h2>Privacy</h2>
+      <p>Rider data would be used only with consent and in anonymised form. The demo stores nothing except a few settings and the simulated log in your own browser (localStorage).</p>
+    </div>
+  </div>
+  <p class="mini-note center">National and Tamil Nadu figures are as given in the hackathon brief. Verify against the official MoRTH "Road Accidents in India" report before citing.</p>
+</section>
+
+</main>
+
+<footer class="footer">SpeedSafe India &middot; IIT Madras Road Safety Hackathon 2027 &middot; All rider, spot and enforcement data is <b>simulated</b>. Enforcement is a mock-up, not a live system.</footer>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="data/embedded.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "note": "Simulated demo routes. Waypoints with a 'spot' id sit exactly on that black spot; other points are approximate.",
+  "routes": [
+    {
+      "id": "r1",
+      "name": "Chennai (Tambaram) to Chengalpattu, GST Road",
+      "defaultLimit": 60,
+      "points": [
+        { "lat": 12.9250, "lon": 80.1180, "label": "Start: Tambaram" },
+        { "lat": 12.9040, "lon": 80.0900, "spot": "TN01" },
+        { "lat": 12.8450, "lon": 80.0600, "spot": "TN02" },
+        { "lat": 12.7960, "lon": 80.0250, "spot": "TN03" },
+        { "lat": 12.7450, "lon": 79.9950, "spot": "TN04" },
+        { "lat": 12.6920, "lon": 79.9760, "spot": "TN05" },
+        { "lat": 12.6700, "lon": 79.9650, "label": "End: Chengalpattu" }
+      ]
+    },
+    {
+      "id": "r2",
+      "name": "Coimbatore to Salem, NH544",
+      "defaultLimit": 60,
+      "points": [
+        { "lat": 11.0100, "lon": 76.9800, "label": "Start: Coimbatore" },
+        { "lat": 11.0260, "lon": 77.0000, "spot": "TN06" },
+        { "lat": 11.0240, "lon": 77.0580, "spot": "TN07" },
+        { "lat": 11.2750, "lon": 77.5800, "spot": "TN08" },
+        { "lat": 11.4770, "lon": 77.8670, "spot": "TN09" },
+        { "lat": 11.6200, "lon": 78.0900, "spot": "TN10" },
+        { "lat": 11.6500, "lon": 78.1500, "label": "End: Salem" }
+      ]
+    },
+    {
+      "id": "r3",
+      "name": "Madurai to Dindigul, NH44",
+      "defaultLimit": 60,
+      "points": [
+        { "lat": 9.9300, "lon": 78.1200, "label": "Start: Madurai" },
+        { "lat": 9.9900, "lon": 78.0200, "spot": "TN11" },
+        { "lat": 10.0780, "lon": 77.9500, "spot": "TN12" },
+        { "lat": 10.2350, "lon": 77.9600, "spot": "TN13" },
+        { "lat": 10.3500, "lon": 77.9700, "spot": "TN14" },
+        { "lat": 10.3700, "lon": 77.9800, "label": "End: Dindigul" }
+      ]
+    }
+  ]
+}
