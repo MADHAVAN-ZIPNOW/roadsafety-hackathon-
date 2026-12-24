@@ -3,6 +3,29 @@
 **One speed compliance chain for every vehicle. Pilot: Tamil Nadu.**
 Prototype for the IIT Madras Road Safety Hackathon 2027. Team: madhavan.ai.research.
 
+## Links
+
+- GitHub: https://github.com/MADHAVAN-ZIPNOW/roadsafety-hackathon-
+- Live demo (Render, may take a minute to wake): https://speedsafe-india.onrender.com
+- Demo video: [ADD LINK]
+- Repository ZIP (Google Drive): [ADD LINK]
+- Idea Submission PDF: `SpeedSafe-India-Idea-Submission.pdf` (not in this repo; see the submission)
+
+## Hackathon submission summary (Road Safety Hackathon 2027, IIT Madras CoERS)
+
+All data in this prototype is **proof-of-concept data**: 10 official MoRTH 2011 black-spot rows plus 28 simulated rows (38 spots). Rider activity, limits, road types and costs are simulated. See "What is real and what is simulated" below.
+
+1. **Theme:** Safer Speeds on Rural Roads and Highways.
+2. **Problem:** Over-speeding turns road mistakes into deaths, mostly on rural roads and National Highways. Authorities hear about dangerous spots only after people die, and riders on older two-wheelers get no speed warning. Nothing links rider behaviour to what authorities fix.
+3. **Road users and place:** riders of two-wheelers and older vehicles, and pedestrians where highways pass villages, schools and markets. Rural roads and National Highways; the prototype covers 38 spots in Tamil Nadu and a few other states. Time of day is logged per event; we have no time-of-day crash data of our own.
+4. **Proposed solution:** rider over-speeds near a spot -> warning (English, Tamil, Hindi) and event logged -> spot risk rises -> spots re-ranked for authorities by risk and benefit per rupee -> fix chosen. Needs only a phone.
+5. **Novelty:** speed assistance already exists (EU intelligent speed assistance, mandatory in new cars from July 2024). SpeedSafe adapts it to phones, two-wheelers and older vehicles, and adds a feedback loop from rider behaviour to a ranked spot-risk list for authorities.
+6. **Road safety impact:** target is fewer speeding events at black spots, then fewer deaths. Measured by speeding events per spot, risk-score trend, black-spot ranking changes and a pilot before/after (4 weeks baseline, 8 weeks with warnings, against a control stretch). The impact estimator uses the Nilsson power model (other countries' evidence; a 10% lower average speed gives about 34% fewer deaths).
+7. **Evidence:** in 2024 rural areas had 70.8% of road deaths; over-speeding was linked to about 70% of crashes; National Highways carried 36.6% of deaths on about 31% of accidents; 36.3 deaths per 100 accidents (figures as given in the brief, to be checked against MoRTH "Road Accidents in India"). Black-spot data: MoRTH "25 Black Spots in Tamil Nadu (2011)", see "Data sources".
+8. **Feasibility and cost (estimates):** the prototype runs on Render free or starter tier (INR 0 to 600 per month). A 3-month pilot is about INR 99,000 (hosting 15,000, maps/API 10,000, field testing 40,000, rider outreach 25,000, plus 10% contingency). No hardware needed.
+
+**Current stage:** working prototype; the Test tab runs 10 simulated rides (10 of 10 correct with no GPS error). It is a simulated test, not a field trial. **Limitations:** simulated data, no real GPS pilot yet, GPS error near the 500 m edge, see "Known limits".
+
 Plain HTML, CSS and JavaScript with Leaflet. No build step, no API keys. Open `index.html` to run it (Chrome or Edge).
 Optional local server: `python -m http.server` or `npx serve`.
 
