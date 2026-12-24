@@ -1,13 +1,13 @@
 # SpeedSafe India
 
 **One speed compliance chain for every vehicle. Pilot: Tamil Nadu.**
-Prototype for the IIT Madras Road Safety Hackathon 2027. Team: madhavan.ai.research.
+Prototype for the IIT Madras Road Safety Hackathon 2027. Team: DTEK.
 
 ## Links
 
 - GitHub: https://github.com/MADHAVAN-ZIPNOW/roadsafety-hackathon-
 - Live demo (Render, may take a minute to wake): https://speedsafe-india.onrender.com
-- Demo video: [ADD LINK]
+- Demo video: https://drive.google.com/file/d/1sFMkkP1kO3yqEKNeS3m1OOL9Ggmjrgsh/view?usp=sharing
 - Repository ZIP (Google Drive): https://drive.google.com/file/d/1HLCzgS0V3xr33S0VdP4ZKlUdx7Qzt8pQ/view?usp=sharing
 - Idea Submission PDF: `SpeedSafe-India-Idea-Submission.pdf` (not in this repo; see the submission)
 
