@@ -8,7 +8,7 @@ Prototype for the IIT Madras Road Safety Hackathon 2027. Team: madhavan.ai.resea
 - GitHub: https://github.com/MADHAVAN-ZIPNOW/roadsafety-hackathon-
 - Live demo (Render, may take a minute to wake): https://speedsafe-india.onrender.com
 - Demo video: [ADD LINK]
-- Repository ZIP (Google Drive): [ADD LINK]
+- Repository ZIP (Google Drive): https://drive.google.com/file/d/1HLCzgS0V3xr33S0VdP4ZKlUdx7Qzt8pQ/view?usp=sharing
 - Idea Submission PDF: `SpeedSafe-India-Idea-Submission.pdf` (not in this repo; see the submission)
 
 ## Hackathon submission summary (Road Safety Hackathon 2027, IIT Madras CoERS)
